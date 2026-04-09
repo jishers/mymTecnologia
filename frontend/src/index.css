@@ -1,0 +1,235 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tokens de diseño (identidad MYM: brand-yellow, brand-dark, brand-light) */
+@layer base {
+  :root {
+    --mym-radius-sm: 0.5rem;
+    --mym-radius-md: 0.75rem;
+    --mym-radius-lg: 1rem;
+    --mym-radius-xl: 1.25rem;
+    --mym-radius-2xl: 1rem;
+    --mym-transition: 200ms ease;
+    --mym-shadow-modal: 0 25px 50px -12px rgba(18, 18, 18, 0.12);
+  }
+}
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+@layer components {
+  /* ——— Botones modal / cierre (amarillo MYM → hover negro + acento amarillo) ——— */
+  .btn-modal-close-x {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg leading-none;
+    @apply bg-brand-yellow text-brand-dark shadow-sm;
+    @apply transition-all duration-200;
+    @apply hover:bg-brand-dark hover:text-brand-yellow;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60 focus-visible:ring-offset-2;
+  }
+  .btn-modal-close-x-on-dark {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base leading-none;
+    @apply bg-brand-yellow text-brand-dark shadow-sm;
+    @apply transition-all duration-200;
+    @apply hover:bg-brand-dark hover:text-brand-yellow;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60 focus-visible:ring-offset-2;
+  }
+  /* Texto «Cerrar» / «Cancelar»: misma paleta; conservan su etiqueta en JSX */
+  .btn-modal-dismiss {
+    @apply rounded-xl px-4 py-2 text-sm font-semibold;
+    @apply bg-brand-yellow text-brand-dark shadow-sm;
+    @apply transition-all duration-200;
+    @apply hover:bg-brand-dark hover:text-brand-yellow;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60 focus-visible:ring-offset-2;
+  }
+  .btn-modal-dismiss-bordered {
+    @apply rounded-xl border border-brand-dark/20 px-4 py-2 text-sm font-semibold;
+    @apply bg-brand-yellow text-brand-dark shadow-sm;
+    @apply transition-all duration-200;
+    @apply hover:border-brand-dark hover:bg-brand-dark hover:text-brand-yellow;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60 focus-visible:ring-offset-2;
+  }
+  .btn-modal-dismiss-xs {
+    @apply rounded-xl border border-brand-dark/20 px-4 py-2 text-xs font-semibold;
+    @apply bg-brand-yellow text-brand-dark shadow-sm;
+    @apply transition-all duration-200;
+    @apply hover:border-brand-dark hover:bg-brand-dark hover:text-brand-yellow;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60 focus-visible:ring-offset-2;
+  }
+  .btn-modal-close-floating {
+    @apply absolute -top-2 -right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full text-lg leading-none shadow-lg;
+    @apply bg-brand-yellow text-brand-dark;
+    @apply transition-all duration-200;
+    @apply hover:bg-brand-dark hover:text-brand-yellow;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60;
+  }
+
+  /* ——— Superficie modal (panel interior) ——— */
+  .mym-surface-modal {
+    box-shadow: var(--mym-shadow-modal);
+    @apply rounded-2xl bg-white overflow-hidden ring-1 ring-slate-200/80;
+  }
+
+  .mym-dialog-backdrop {
+    @apply fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-dark/40 backdrop-blur-sm transition-opacity duration-200;
+  }
+
+  .mym-dialog-header {
+    @apply flex items-start justify-between gap-4 border-b border-slate-100/90 px-6 py-4 bg-white/95;
+  }
+
+  .mym-dialog-title {
+    @apply text-base font-semibold tracking-tight text-brand-dark pr-2;
+  }
+
+  .mym-dialog-subtitle {
+    @apply text-sm text-slate-500 mt-0.5 font-normal;
+  }
+
+  .mym-dialog-body {
+    @apply px-6 py-5;
+  }
+
+  /* ——— Campos formulario / filtros ——— */
+  .mym-input,
+  .mym-select,
+  .mym-textarea {
+    @apply w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-sm text-brand-dark placeholder:text-slate-400 transition-all duration-200;
+    @apply focus:border-brand-yellow focus:outline-none focus:ring-2 focus:ring-brand-yellow/40 focus:ring-offset-0;
+  }
+
+  .mym-btn-filter {
+    @apply inline-flex items-center justify-center rounded-xl bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200;
+    @apply hover:bg-brand-dark/90 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/50 focus-visible:ring-offset-2;
+  }
+
+  .mym-btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-brand-yellow px-4 py-2.5 text-sm font-semibold text-brand-dark shadow-sm transition-all duration-200;
+    @apply hover:brightness-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow/60 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  /**
+   * Tablas compactas: caben mejor en pantalla (texto pequeño, poco padding).
+   */
+  .mym-table-wrap {
+    @apply w-full min-w-0 max-w-full overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-sm shadow-brand-dark/10 ring-1 ring-slate-100/80;
+  }
+
+  .mym-table {
+    @apply border-collapse w-full max-w-full text-xs leading-snug text-slate-800;
+  }
+
+  .mym-table thead th {
+    @apply font-bold text-xs sm:text-[13px] uppercase tracking-wide text-slate-900 leading-tight;
+  }
+
+  .mym-table tbody {
+    @apply divide-y divide-slate-100/90;
+  }
+
+  .mym-table tbody tr {
+    @apply transition-colors duration-200 ease-out;
+  }
+
+  .mym-table tbody tr:nth-child(even) {
+    @apply bg-brand-light/40;
+  }
+
+  .mym-table tbody tr:nth-child(odd) {
+    @apply bg-white;
+  }
+
+  .mym-table tbody tr:hover {
+    @apply bg-brand-yellow/35 shadow-[inset_3px_0_0_0_rgba(247,197,43,0.85)];
+  }
+
+  .mym-table thead th,
+  .mym-table tbody td {
+    @apply !px-2 !py-1.5 sm:!px-2.5 sm:!py-2 align-middle;
+  }
+
+  /* Cabeceras: solo variaciones de marca + neutros */
+  .mym-thead {
+    @apply bg-gradient-to-br from-brand-light via-white to-slate-50/90 text-slate-900 border-b border-slate-100;
+  }
+
+  .mym-thead-brand {
+    @apply bg-gradient-to-r from-brand-yellow/25 via-brand-light to-slate-50/90 text-brand-dark border-b border-brand-yellow/25;
+  }
+
+  .mym-thead-warn {
+    @apply bg-gradient-to-r from-brand-yellow/20 via-brand-light to-slate-50 text-brand-dark border-b border-brand-yellow/20;
+  }
+
+  /* Encabezados de marca: el selector base .mym-table thead th aplicaba gris; mantener contraste con datos */
+  .mym-table thead.mym-thead-brand th {
+    @apply text-brand-dark font-bold;
+  }
+
+  .mym-table thead.mym-thead-warn th {
+    @apply text-brand-dark font-bold;
+  }
+
+  .mym-thead-warn th {
+    @apply text-brand-dark font-bold;
+  }
+
+  /* Badges stock (clases referenciadas desde stockVisual.js) */
+  .mym-badge-stock--ok {
+    font-variant-numeric: tabular-nums;
+    @apply inline-flex items-center max-w-full rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-tight transition-colors duration-200 bg-brand-yellow/10 text-brand-dark border-brand-yellow/40;
+  }
+
+  .mym-badge-stock--min {
+    font-variant-numeric: tabular-nums;
+    @apply inline-flex items-center max-w-full rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-tight transition-colors duration-200 bg-brand-yellow/20 text-brand-dark border-brand-yellow/50;
+  }
+
+  /* Stock bajo el mínimo: alerta tipo KPI (moderna, legible, sin aspecto “bruto”) */
+  .mym-badge-stock--low {
+    font-variant-numeric: tabular-nums;
+    @apply inline-flex min-w-[1.75rem] items-center justify-center max-w-full rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-none tracking-tight transition-all duration-200;
+    /* !text-*: .mym-table fuerza text-slate-800 en celdas; el número debe verse en alerta */
+    @apply border-amber-200/95 bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100 shadow-sm;
+    @apply !text-orange-900;
+    box-shadow:
+      0 1px 2px rgba(146, 64, 14, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  .mym-badge-stock--out {
+    font-variant-numeric: tabular-nums;
+    @apply inline-flex items-center max-w-full rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-tight transition-colors duration-200 bg-brand-dark/10 text-brand-dark border-brand-dark/30;
+  }
+
+  /**
+   * Checkboxes en tablas: tamaño táctil + acento MYM (estilos base siguen abajo).
+   */
+  .mym-checkbox {
+    @apply h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300;
+    accent-color: #f7c52b;
+  }
+
+  /**
+   * Checkboxes nativos: acento MYM + halo al hover para ver claramente el objetivo.
+   */
+  input[type='checkbox'] {
+    @apply cursor-pointer rounded border-slate-300;
+    accent-color: #f7c52b;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  input[type='checkbox']:hover {
+    border-color: rgb(247 197 43 / 0.95);
+    box-shadow: 0 0 0 2px rgb(247 197 43 / 0.5);
+  }
+
+  input[type='checkbox']:focus-visible {
+    @apply outline-none ring-2 ring-brand-yellow/70 ring-offset-2 ring-offset-white;
+  }
+}
+
