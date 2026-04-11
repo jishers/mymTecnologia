@@ -662,11 +662,6 @@ export function ComprasPage() {
               <option value="anulada">Anulada</option>
             </select>
           </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed col-span-full sm:col-span-2 lg:col-span-4">
-            <strong className="text-slate-600">Registrada</strong>: compra vigente que ingresó al inventario.{' '}
-            <strong className="text-slate-600">Anulada</strong>: compra cancelada; se revierte el stock y debe
-            quedar un motivo (use «Ver detalle» → Anular compra).
-          </p>
         </div>
       </div>
 
@@ -745,7 +740,7 @@ export function ComprasPage() {
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-3 py-1 rounded border border-slate-200 disabled:opacity-40"
+            className="rounded border border-slate-200 px-3 py-1 transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
           >
             Anterior
           </button>
@@ -756,7 +751,7 @@ export function ComprasPage() {
             type="button"
             disabled={page >= totalPaginas}
             onClick={() => setPage((p) => p + 1)}
-            className="px-3 py-1 rounded border border-slate-200 disabled:opacity-40"
+            className="rounded border border-slate-200 px-3 py-1 transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
           >
             Siguiente
           </button>

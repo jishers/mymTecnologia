@@ -1115,9 +1115,7 @@ export function VentasPage() {
           </p>
         )}
         <p className="text-xs text-slate-500 mt-2 max-w-xl">
-          Pulse una fila de la tabla para elegir la venta: entonces aparecerá la
-          columna «Acciones» con detalle, cambio de estado y factura. Vuelva a
-          pulsar la misma fila para ocultarla.
+          Pulse una fila de la tabla para elegir la venta.
         </p>
       </div>
 
@@ -1314,7 +1312,7 @@ export function VentasPage() {
                 type="button"
                 disabled={pageVentas <= 1 || cargandoListaVentas}
                 onClick={() => setPageVentas((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+                className="rounded-lg border border-slate-200 px-2 py-1 font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
               >
                 Anterior
               </button>
@@ -1325,7 +1323,7 @@ export function VentasPage() {
                 type="button"
                 disabled={pageVentas >= totalPagesVentas || cargandoListaVentas}
                 onClick={() => setPageVentas((p) => p + 1)}
-                className="rounded-lg border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+                className="rounded-lg border border-slate-200 px-2 py-1 font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
               >
                 Siguiente
               </button>

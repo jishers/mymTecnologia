@@ -587,10 +587,6 @@ export function ReportesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Reportes</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Genere reportes en Excel, CSV o PDF: columnas y filas alineadas. Los datos salen de la API
-          según el tipo y el rango que elija en el generador.
-        </p>
         <button
           type="button"
           onClick={() => setModalOpen(true)}
@@ -607,8 +603,7 @@ export function ReportesPage() {
           </h2>
           <p className="mt-1 text-xs text-slate-600 leading-relaxed">
             Cruza las compras registradas por producto y proveedor: precio promedio pagado, descuentos
-            en líneas y tiempo de entrega declarado en la ficha del proveedor. Calcula un índice 0–100
-            para orientar con quién conviene más comprar (no sustituye criterios comerciales externos).
+            en líneas y tiempo de entrega declarado en la ficha del proveedor.
           </p>
         </div>
         <div className="p-4 space-y-4">
@@ -961,8 +956,7 @@ export function ReportesPage() {
           <div>
             <h2 className="text-base font-semibold text-slate-900">Historial de reportes generados</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Auditoría: usuario, fecha, tipo, archivo, filas exportadas y período consultado. Solo se
-              registran descargas hechas desde esta pantalla con sesión iniciada.
+              Auditoría: usuario, fecha, tipo, archivo, filas exportadas y período consultado.
             </p>
           </div>
           <button
@@ -1070,7 +1064,7 @@ export function ReportesPage() {
                 type="button"
                 disabled={histPage <= 1 || histLoading}
                 onClick={() => setHistPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+                className="rounded-lg border border-slate-200 px-2 py-1 font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
               >
                 Anterior
               </button>
@@ -1081,7 +1075,7 @@ export function ReportesPage() {
                 type="button"
                 disabled={histPage >= histTotalPages || histLoading}
                 onClick={() => setHistPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+                className="rounded-lg border border-slate-200 px-2 py-1 font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
               >
                 Siguiente
               </button>

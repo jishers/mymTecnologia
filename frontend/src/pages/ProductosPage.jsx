@@ -62,10 +62,11 @@ export function ProductosPage() {
   const [editing, setEditing] = useState(null);
   const [imageModal, setImageModal] = useState(null);
   const [filtroEstado, setFiltroEstado] = useState('activo'); // 'activo' | 'sin_stock' | 'inactivo' | 'standby'
-  const [totalProductos, setTotalProductos] = useState(0);
   const [activos, setActivos] = useState(0);
   const [sinStock, setSinStock] = useState(0);
   const [inactivos, setInactivos] = useState(0);
+  /** Inactivos con stock > 0: solo estos entran en «Total productos» (inactivos en stock 0 no). */
+  const [inactivosConStockParaTotal, setInactivosConStockParaTotal] = useState(0);
   const [standby, setStandby] = useState(0);
   const [avisoPortalSinStock, setAvisoPortalSinStock] = useState(null);
   const [form, setForm] = useState(initialForm);
@@ -88,6 +89,16 @@ export function ProductosPage() {
   const [descripcionModal, setDescripcionModal] = useState(null);
   /** Cola de ids para editar uno tras otro al usar «Editar» con varios seleccionados. */
   const bulkEditQueueRef = useRef([]);
+
+  /** Suma informativa: inactivos en stock 0 no cuentan (solo inactivos con stock > 0). */
+  const totalProductosCatalogo = useMemo(
+    () =>
+      (Number(activos) || 0) +
+      (Number(sinStock) || 0) +
+      (Number(standby) || 0) +
+      (Number(inactivosConStockParaTotal) || 0),
+    [activos, sinStock, standby, inactivosConStockParaTotal]
+  );
 
   useEffect(() => {
     const t = setTimeout(() => setBuscarDebounced(buscarInput.trim()), 400);
@@ -166,6 +177,12 @@ export function ProductosPage() {
       const dataInactivos = await resInactivos.json();
       setInactivos(dataInactivos.total || 0);
 
+      const resInactivosStock = await fetch(
+        '/api/productos?page=1&limit=1&estado=inactivo&excluir_inactivos_sin_stock=1'
+      );
+      const dataInactivosStock = await resInactivosStock.json();
+      setInactivosConStockParaTotal(dataInactivosStock.total || 0);
+
       const resSin = await fetch('/api/productos?page=1&limit=1&estado=sin_stock');
       const dataSin = await resSin.json();
       setSinStock(dataSin.total || 0);
@@ -173,13 +190,6 @@ export function ProductosPage() {
       const resSt = await fetch('/api/productos?page=1&limit=1&estado=standby');
       const dataSt = await resSt.json();
       setStandby(dataSt.total || 0);
-
-      setTotalProductos(
-        (dataActivos.total || 0) +
-          (dataInactivos.total || 0) +
-          (dataSin.total || 0) +
-          (dataSt.total || 0)
-      );
     } catch (e) {
       console.error('Error cargando conteos:', e);
     }
@@ -533,7 +543,16 @@ export function ProductosPage() {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-sm font-semibold text-slate-800"
+          role="status"
+        >
+          Total productos
+          <span className="tabular-nums font-bold text-slate-900">
+            ({totalProductosCatalogo})
+          </span>
+        </span>
         <button
           type="button"
           onClick={() => setFiltroEstado('activo')}
@@ -543,7 +562,7 @@ export function ProductosPage() {
               : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
           }`}
         >
-          Productos activos{' '}
+          Activos{' '}
           <span className="tabular-nums font-bold">({activos})</span>
         </button>
         <button
@@ -579,7 +598,7 @@ export function ProductosPage() {
                 : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
           }`}
         >
-          Productos standby{' '}
+          Standby{' '}
           <span className="tabular-nums font-bold">({standby})</span>
         </button>
         <button
@@ -591,7 +610,7 @@ export function ProductosPage() {
               : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
           }`}
         >
-          Productos inactivos{' '}
+          Inactivos{' '}
           <span className="tabular-nums font-bold">({inactivos})</span>
         </button>
       </div>
@@ -1062,7 +1081,7 @@ export function ProductosPage() {
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+              className="rounded-lg border border-slate-200 px-2 py-1 font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
             >
               Anterior
             </button>
@@ -1073,7 +1092,7 @@ export function ProductosPage() {
               type="button"
               disabled={page >= totalPages || loading}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded-lg border border-slate-200 px-2 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+              className="rounded-lg border border-slate-200 px-2 py-1 font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-500 hover:shadow-sm active:bg-slate-300 active:border-slate-600 disabled:pointer-events-none disabled:opacity-40"
             >
               Siguiente
             </button>

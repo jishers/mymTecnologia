@@ -62,10 +62,21 @@ export const listarProductos = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const offset = (page - 1) * limit;
 
-    const { estado, id_categoria, id_marca, buscar, precio_min, precio_max } = req.query;
+    const {
+      estado,
+      id_categoria,
+      id_marca,
+      buscar,
+      precio_min,
+      precio_max,
+      excluir_inactivos_sin_stock
+    } = req.query;
 
     const filtros = {};
     if (estado) filtros.estado = estado;
+    if (excluir_inactivos_sin_stock !== undefined) {
+      filtros.excluir_inactivos_sin_stock = excluir_inactivos_sin_stock;
+    }
     if (id_categoria) filtros.id_categoria = id_categoria;
     if (id_marca) filtros.id_marca = id_marca;
     if (buscar != null && String(buscar).trim() !== '') filtros.buscar = buscar;
@@ -103,7 +114,8 @@ export const listarProductosPaginados = async (req, res) => {
       id_marca,
       buscar,
       precio_min,
-      precio_max
+      precio_max,
+      excluir_inactivos_sin_stock
     } = req.query;
 
     const offset = (page - 1) * limit;
@@ -113,6 +125,9 @@ export const listarProductosPaginados = async (req, res) => {
       id_categoria,
       id_marca
     };
+    if (excluir_inactivos_sin_stock !== undefined) {
+      filtros.excluir_inactivos_sin_stock = excluir_inactivos_sin_stock;
+    }
     if (buscar != null && String(buscar).trim() !== '') filtros.buscar = buscar;
     if (precio_min !== undefined) filtros.precio_min = precio_min;
     if (precio_max !== undefined) filtros.precio_max = precio_max;

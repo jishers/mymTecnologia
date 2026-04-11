@@ -312,7 +312,7 @@ export function FacturasPage() {
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium hover:bg-slate-50 disabled:opacity-40"
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-600 hover:shadow-sm active:bg-slate-300 active:border-slate-700 disabled:pointer-events-none disabled:opacity-40"
             >
               Anterior
             </button>
@@ -323,7 +323,7 @@ export function FacturasPage() {
               type="button"
               disabled={page >= totalPages || loading}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium hover:bg-slate-50 disabled:opacity-40"
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium transition-colors duration-100 hover:bg-slate-200 hover:border-slate-600 hover:shadow-sm active:bg-slate-300 active:border-slate-700 disabled:pointer-events-none disabled:opacity-40"
             >
               Siguiente
             </button>

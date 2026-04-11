@@ -272,6 +272,9 @@ export const obtenerProductosPaginados = async (filtros, limit, offset) => {
     } else {
       where += ' AND p.estado = ?';
       valores.push(filtros.estado);
+      if (est === 'inactivo' && String(filtros.excluir_inactivos_sin_stock || '') === '1') {
+        where += ' AND p.stock_actual > 0';
+      }
     }
   }
 
