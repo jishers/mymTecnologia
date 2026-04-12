@@ -32,17 +32,38 @@ function matrixForExport(headers, keys, rows) {
   return { headers, body };
 }
 
-export function downloadXlsxReport(filename, headers, keys, rows) {
+/** Descarga en respuesta a un clic explícito (evita bloqueo tras async). */
+export function downloadBlobAsFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function buildXlsxReportBlob(headers, keys, rows) {
   const { body } = matrixForExport(headers, keys, rows);
   const aoa = [headers, ...body];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Reporte');
-  const name = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
-  XLSX.writeFile(wb, name);
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  return new Blob([buf], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
 }
 
-export function downloadPdfReport(filename, title, headers, keys, rows) {
+export function downloadXlsxReport(filename, headers, keys, rows) {
+  const blob = buildXlsxReportBlob(headers, keys, rows);
+  const name = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  downloadBlobAsFile(blob, name);
+}
+
+function buildPdfDocument(title, headers, keys, rows) {
   const { body } = matrixForExport(headers, keys, rows);
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -82,12 +103,21 @@ export function downloadPdfReport(filename, title, headers, keys, rows) {
     tableWidth: 'auto'
   });
 
+  return doc;
+}
+
+export function buildPdfReportBlob(title, headers, keys, rows) {
+  return buildPdfDocument(title, headers, keys, rows).output('blob');
+}
+
+export function downloadPdfReport(filename, title, headers, keys, rows) {
+  const doc = buildPdfDocument(title, headers, keys, rows);
   const name = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
   doc.save(name);
 }
 
-export function downloadCsvReport(filename, headers, keys, rows) {
-  const formatted = rows.map((row) => {
+function formatRowsForCsv(keys, rows) {
+  return rows.map((row) => {
     const o = {};
     for (const k of keys) {
       const v = row[k];
@@ -97,7 +127,149 @@ export function downloadCsvReport(filename, headers, keys, rows) {
     }
     return o;
   });
+}
+
+export function downloadCsvReport(filename, headers, keys, rows) {
+  const formatted = formatRowsForCsv(keys, rows);
   const csv = buildCsv(headers, keys, formatted);
   const name = filename.endsWith('.csv') ? filename : `${filename}.csv`;
   downloadCsvFile(name, csv);
+}
+
+export function buildCsvReportBlob(headers, keys, rows) {
+  const formatted = formatRowsForCsv(keys, rows);
+  const csv = buildCsv(headers, keys, formatted);
+  const bom = '\uFEFF';
+  return new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
+}
+
+function buildMultiSheetWorkbook(sheets) {
+  const wb = XLSX.utils.book_new();
+  const used = new Set();
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    const { body } = matrixForExport(s.headers, s.keys, s.rows);
+    const aoa = [s.headers, ...body];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    let sheetName = String(s.sheetName || `Hoja${i + 1}`)
+      .trim()
+      .slice(0, 31)
+      .replace(/[:\\/?*[\]]/g, '_');
+    if (!sheetName) sheetName = `Hoja${i + 1}`;
+    let unique = sheetName;
+    let n = 2;
+    while (used.has(unique)) {
+      const suffix = `_${n}`;
+      unique = `${sheetName.slice(0, 31 - suffix.length)}${suffix}`;
+      n += 1;
+    }
+    used.add(unique);
+    XLSX.utils.book_append_sheet(wb, ws, unique);
+  }
+  return wb;
+}
+
+export function buildXlsxMultiSheetBlob(sheets) {
+  const wb = buildMultiSheetWorkbook(sheets);
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  return new Blob([buf], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
+}
+
+export function downloadXlsxMultiSheetReport(filename, sheets) {
+  const wb = buildMultiSheetWorkbook(sheets);
+  const name = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+  XLSX.writeFile(wb, name);
+}
+
+function buildPdfConsolidatedDocument(mainTitle, sections) {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4'
+  });
+  doc.setFontSize(13);
+  doc.setTextColor(15, 23, 42);
+  doc.text(String(mainTitle || 'Reporte'), 14, 14);
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Generado: ${new Date().toLocaleString('es-CO')}`, 14, 20);
+
+  const tableOpts = {
+    styles: {
+      fontSize: 7,
+      cellPadding: 1.2,
+      overflow: 'linebreak',
+      cellWidth: 'wrap'
+    },
+    headStyles: {
+      fillColor: [30, 41, 59],
+      textColor: 255,
+      fontStyle: 'bold'
+    },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    margin: { left: 10, right: 10 },
+    horizontalPageBreak: true,
+    tableWidth: 'auto'
+  };
+
+  let startY = 26;
+  for (const sec of sections) {
+    if (startY > 175) {
+      doc.addPage();
+      startY = 16;
+    }
+    doc.setFontSize(10);
+    doc.setTextColor(30, 41, 59);
+    doc.text(String(sec.title), 14, startY);
+    startY += 5;
+
+    const { body } = matrixForExport(sec.headers, sec.keys, sec.rows);
+    const tableBody = body.map((line) =>
+      line.map((cell) => (cell === '' || cell == null ? '—' : String(cell)))
+    );
+    const head = [sec.headers];
+    const bodyFinal =
+      tableBody.length > 0 ? tableBody : [sec.headers.map(() => '—')];
+
+    autoTable(doc, {
+      ...tableOpts,
+      startY,
+      head,
+      body: bodyFinal
+    });
+    startY = doc.lastAutoTable.finalY + 12;
+  }
+
+  return doc;
+}
+
+export function buildPdfConsolidatedBlob(mainTitle, sections) {
+  return buildPdfConsolidatedDocument(mainTitle, sections).output('blob');
+}
+
+export function downloadPdfConsolidatedReport(filename, mainTitle, sections) {
+  const doc = buildPdfConsolidatedDocument(mainTitle, sections);
+  const name = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
+  doc.save(name);
+}
+
+export function buildCsvConsolidatedBlob(sections) {
+  const parts = [];
+  for (const sec of sections) {
+    parts.push(`=== ${sec.title} ===`);
+    const formatted = formatRowsForCsv(sec.keys, sec.rows);
+    parts.push(buildCsv(sec.headers, sec.keys, formatted));
+    parts.push('');
+  }
+  const csv = parts.join('\r\n');
+  const bom = '\uFEFF';
+  return new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
+}
+
+export function downloadCsvConsolidatedReport(filename, sections) {
+  const blob = buildCsvConsolidatedBlob(sections);
+  const name = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  downloadBlobAsFile(blob, name);
 }

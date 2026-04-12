@@ -1,6 +1,6 @@
 import { listarOperacionesDatos, registrarReporteCSV } from '../models/operacionDatos.model.js';
 
-const TIPOS_REPORTE = ['ventas', 'facturas', 'compras', 'inventario'];
+const TIPOS_REPORTE = ['ventas', 'facturas', 'compras', 'inventario', 'consolidado'];
 
 export const registrarReporteGenerado = async (req, res) => {
   try {
@@ -22,7 +22,7 @@ export const registrarReporteGenerado = async (req, res) => {
 
     if (!tipo_reporte || !TIPOS_REPORTE.includes(tipo_reporte)) {
       return res.status(400).json({
-        mensaje: 'tipo_reporte debe ser: ventas, facturas, compras o inventario'
+        mensaje: 'tipo_reporte debe ser: ventas, facturas, compras, inventario o consolidado'
       });
     }
 

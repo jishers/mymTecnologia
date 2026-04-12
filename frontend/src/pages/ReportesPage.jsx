@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
 import {
+  buildCsvConsolidatedBlob,
+  buildCsvReportBlob,
+  buildPdfConsolidatedBlob,
+  buildPdfReportBlob,
+  buildXlsxMultiSheetBlob,
+  buildXlsxReportBlob,
+  downloadBlobAsFile,
   downloadCsvReport,
   downloadPdfReport,
   downloadXlsxReport
@@ -63,8 +70,16 @@ const TIPOS_REPORTE = [
     id: 'inventario',
     label: 'Inventario (productos)',
     descripcion: 'Productos activos con stock y precios (instantáneo, sin filtro de fechas).'
+  },
+  {
+    id: 'consolidado',
+    label: 'Todos los reportes (un solo archivo)',
+    descripcion:
+      'Ventas, facturas, compras e inventario en un solo archivo: Excel con una hoja por tipo, PDF por secciones o CSV por bloques. Indique fechas (tres primeros usan el rango; inventario es el listado actual).'
   }
 ];
+
+const ORDEN_TIPOS_CONSOLIDADO = ['ventas', 'facturas', 'compras', 'inventario'];
 
 function authHeaders() {
   const t = getStoredToken();
@@ -103,6 +118,137 @@ function nombreClienteFactura(f) {
   return [f.nombre_cliente, f.apellido_cliente].filter(Boolean).join(' ').trim() || '—';
 }
 
+async function obtenerDatosReportePorTipo(tipoId, desde, hasta) {
+  if (tipoId === 'ventas') {
+    const rowsRaw = await fetchTodasLasPaginas('ventas', (page, limit) => {
+      const p = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        desde,
+        hasta
+      });
+      return p;
+    });
+    const headers = [
+      'ID venta',
+      'Fecha',
+      'Estado',
+      'Total',
+      'Método pago',
+      'ID cliente',
+      'Cliente'
+    ];
+    const keys = ['_id', '_fecha', '_estado', '_total', '_mp', '_idc', '_nom'];
+    const rows = rowsRaw.map((v) => ({
+      _id: v.id_venta,
+      _fecha: v.fecha_venta,
+      _estado: v.estado,
+      _total: v.total,
+      _mp: v.metodo_pago,
+      _idc: v.id_cliente ?? '',
+      _nom: nombreClienteVenta(v)
+    }));
+    return { tipoId, slug: 'ventas', headers, keys, rows };
+  }
+  if (tipoId === 'facturas') {
+    const rowsRaw = await fetchTodasLasPaginas('facturas', (page, limit) => {
+      const p = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        desde,
+        hasta
+      });
+      return p;
+    });
+    const headers = [
+      'ID factura',
+      'Número',
+      'Fecha emisión',
+      'Estado',
+      'Total',
+      'ID venta',
+      'Cliente',
+      'Doc. cliente'
+    ];
+    const keys = ['_id', '_num', '_fe', '_est', '_tot', '_iv', '_cli', '_doc'];
+    const rows = rowsRaw.map((f) => ({
+      _id: f.id_factura,
+      _num: f.numero_factura,
+      _fe: f.fecha_emision,
+      _est: f.estado,
+      _tot: f.total,
+      _iv: f.id_venta,
+      _cli: nombreClienteFactura(f),
+      _doc: f.numero_documento ?? ''
+    }));
+    return { tipoId, slug: 'facturas', headers, keys, rows };
+  }
+  if (tipoId === 'compras') {
+    const rowsRaw = await fetchTodasLasPaginas('compras', (page, limit) => {
+      const p = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        desde,
+        hasta
+      });
+      return p;
+    });
+    const headers = [
+      'ID compra',
+      'Fecha',
+      'Estado',
+      'Total',
+      'ID proveedor',
+      'Proveedor',
+      'Doc. proveedor'
+    ];
+    const keys = ['_ic', '_fc', '_es', '_to', '_ip', '_np', '_dp'];
+    const rows = rowsRaw.map((c) => ({
+      _ic: c.id_compra,
+      _fc: c.fecha_compra,
+      _es: c.estado,
+      _to: c.total_compra,
+      _ip: c.id_proveedor,
+      _np: c.nombre_proveedor ?? '',
+      _dp: c.prov_num_doc ?? ''
+    }));
+    return { tipoId, slug: 'compras', headers, keys, rows };
+  }
+  if (tipoId === 'inventario') {
+    const rowsRaw = await fetchTodasLasPaginas('productos', (page, limit) => {
+      const p = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        estado: 'activo'
+      });
+      return p;
+    });
+    const headers = [
+      'ID',
+      'Nombre',
+      'Stock',
+      'Precio venta',
+      'Costo',
+      'Estado',
+      'Categoría',
+      'Marca'
+    ];
+    const keys = ['_id', '_nom', '_st', '_pv', '_co', '_es', '_cat', '_mar'];
+    const rows = rowsRaw.map((p) => ({
+      _id: p.id_producto,
+      _nom: p.nombre_producto,
+      _st: p.stock_actual,
+      _pv: p.precio_producto_venta,
+      _co: p.costo ?? '',
+      _es: p.estado,
+      _cat: p.nombre_categoria ?? '',
+      _mar: p.nombre_marca ?? ''
+    }));
+    return { tipoId, slug: 'inventario_productos', headers, keys, rows };
+  }
+  throw new Error('Tipo de reporte no reconocido');
+}
+
 function parseDescripcionReporte(descripcion) {
   if (descripcion == null || descripcion === '') return {};
   if (typeof descripcion === 'object') return descripcion;
@@ -127,7 +273,11 @@ function formatoFechaHora(iso) {
 
 function periodoDesdeMeta(meta, tablaAfectada) {
   if (meta.fecha_desde && meta.fecha_hasta) {
-    return `${meta.fecha_desde} → ${meta.fecha_hasta}`;
+    const rango = `${meta.fecha_desde} → ${meta.fecha_hasta}`;
+    if (tablaAfectada === 'consolidado' || meta.tipo_reporte === 'consolidado') {
+      return `${rango} · inventario actual`;
+    }
+    return rango;
   }
   if (tablaAfectada === 'inventario' || meta.tipo_reporte === 'inventario') {
     return 'Instantáneo (sin rango)';
@@ -145,6 +295,7 @@ export function ReportesPage() {
   const [error, setError] = useState('');
   const [ultimoResumen, setUltimoResumen] = useState(null);
   const [exitoMsg, setExitoMsg] = useState('');
+  const [descargaPendiente, setDescargaPendiente] = useState(null);
   const [historial, setHistorial] = useState([]);
   const [histLoading, setHistLoading] = useState(false);
   const [histError, setHistError] = useState('');
@@ -340,6 +491,7 @@ export function ReportesPage() {
     setError('');
     setExitoMsg('');
     setUltimoResumen(null);
+    setDescargaPendiente(null);
     setLoading(true);
     try {
       if (usaFechas && (!desde || !hasta)) {
@@ -349,188 +501,91 @@ export function ReportesPage() {
         throw new Error('La fecha «desde» no puede ser posterior a «hasta»');
       }
 
-      let rows;
-      let headers;
-      let keys;
-      let slug;
-
-      if (tipo === 'ventas') {
-        rows = await fetchTodasLasPaginas('ventas', (page, limit) => {
-          const p = new URLSearchParams({
-            page: String(page),
-            limit: String(limit),
-            desde,
-            hasta
-          });
-          return p;
-        });
-        headers = [
-          'ID venta',
-          'Fecha',
-          'Estado',
-          'Total',
-          'Método pago',
-          'ID cliente',
-          'Cliente'
-        ];
-        keys = [
-          '_id',
-          '_fecha',
-          '_estado',
-          '_total',
-          '_mp',
-          '_idc',
-          '_nom'
-        ];
-        rows = rows.map((v) => ({
-          _id: v.id_venta,
-          _fecha: v.fecha_venta,
-          _estado: v.estado,
-          _total: v.total,
-          _mp: v.metodo_pago,
-          _idc: v.id_cliente ?? '',
-          _nom: nombreClienteVenta(v)
-        }));
-        slug = 'ventas';
-      } else if (tipo === 'facturas') {
-        rows = await fetchTodasLasPaginas('facturas', (page, limit) => {
-          const p = new URLSearchParams({
-            page: String(page),
-            limit: String(limit),
-            desde,
-            hasta
-          });
-          return p;
-        });
-        headers = [
-          'ID factura',
-          'Número',
-          'Fecha emisión',
-          'Estado',
-          'Total',
-          'ID venta',
-          'Cliente',
-          'Doc. cliente'
-        ];
-        keys = [
-          '_id',
-          '_num',
-          '_fe',
-          '_est',
-          '_tot',
-          '_iv',
-          '_cli',
-          '_doc'
-        ];
-        rows = rows.map((f) => ({
-          _id: f.id_factura,
-          _num: f.numero_factura,
-          _fe: f.fecha_emision,
-          _est: f.estado,
-          _tot: f.total,
-          _iv: f.id_venta,
-          _cli: nombreClienteFactura(f),
-          _doc: f.numero_documento ?? ''
-        }));
-        slug = 'facturas';
-      } else if (tipo === 'compras') {
-        rows = await fetchTodasLasPaginas('compras', (page, limit) => {
-          const p = new URLSearchParams({
-            page: String(page),
-            limit: String(limit),
-            desde,
-            hasta
-          });
-          return p;
-        });
-        headers = [
-          'ID compra',
-          'Fecha',
-          'Estado',
-          'Total',
-          'ID proveedor',
-          'Proveedor',
-          'Doc. proveedor'
-        ];
-        keys = [
-          '_ic',
-          '_fc',
-          '_es',
-          '_to',
-          '_ip',
-          '_np',
-          '_dp'
-        ];
-        rows = rows.map((c) => ({
-          _ic: c.id_compra,
-          _fc: c.fecha_compra,
-          _es: c.estado,
-          _to: c.total_compra,
-          _ip: c.id_proveedor,
-          _np: c.nombre_proveedor ?? '',
-          _dp: c.prov_num_doc ?? ''
-        }));
-        slug = 'compras';
-      } else {
-        rows = await fetchTodasLasPaginas('productos', (page, limit) => {
-          const p = new URLSearchParams({
-            page: String(page),
-            limit: String(limit),
-            estado: 'activo'
-          });
-          return p;
-        });
-        headers = [
-          'ID',
-          'Nombre',
-          'Stock',
-          'Precio venta',
-          'Costo',
-          'Estado',
-          'Categoría',
-          'Marca'
-        ];
-        keys = [
-          '_id',
-          '_nom',
-          '_st',
-          '_pv',
-          '_co',
-          '_es',
-          '_cat',
-          '_mar'
-        ];
-        rows = rows.map((p) => ({
-          _id: p.id_producto,
-          _nom: p.nombre_producto,
-          _st: p.stock_actual,
-          _pv: p.precio_producto_venta,
-          _co: p.costo ?? '',
-          _es: p.estado,
-          _cat: p.nombre_categoria ?? '',
-          _mar: p.nombre_marca ?? ''
-        }));
-        slug = 'inventario_productos';
-      }
-
       const stamp = hoyISO().replace(/-/g, '');
-      const baseNombre = `reporte_${slug}_${stamp}`;
       const ext =
         formatoSalida === 'xlsx' ? 'xlsx' : formatoSalida === 'pdf' ? 'pdf' : 'csv';
+
+      if (tipo === 'consolidado') {
+        const payloads = [];
+        for (const tid of ORDEN_TIPOS_CONSOLIDADO) {
+          payloads.push(await obtenerDatosReportePorTipo(tid, desde, hasta));
+        }
+        const sections = payloads.map((p) => {
+          const label = TIPOS_REPORTE.find((t) => t.id === p.tipoId)?.label ?? p.tipoId;
+          return {
+            title: label,
+            sheetName: label,
+            headers: p.headers,
+            keys: p.keys,
+            rows: p.rows
+          };
+        });
+        const nombreArchivo = `reporte_consolidado_${stamp}.${ext}`;
+        let blob;
+        if (formatoSalida === 'xlsx') {
+          blob = buildXlsxMultiSheetBlob(sections);
+        } else if (formatoSalida === 'pdf') {
+          blob = buildPdfConsolidatedBlob(
+            `MYM Tecnología — Todos los reportes (${desde} → ${hasta}; inventario actual)`,
+            sections
+          );
+        } else {
+          blob = buildCsvConsolidatedBlob(sections);
+        }
+        const totalFilas = payloads.reduce((sum, p) => sum + p.rows.length, 0);
+        try {
+          const reg = await fetch('/api/reportes/registro', {
+            method: 'POST',
+            headers: {
+              ...authHeaders(),
+              'Content-Type': 'application/json',
+              Accept: 'application/json'
+            },
+            body: JSON.stringify({
+              tipo_reporte: 'consolidado',
+              tipo_label: metaTipo?.label ?? 'Todos los reportes (un solo archivo)',
+              nombre_archivo: nombreArchivo,
+              filas: totalFilas,
+              fecha_desde: desde,
+              fecha_hasta: hasta,
+              formato_exportacion: formatoSalida
+            })
+          });
+          if (!reg.ok) {
+            const d = await reg.json().catch(() => ({}));
+            console.warn('Historial de reportes:', d.mensaje || reg.status);
+          }
+        } catch (e) {
+          console.warn('No se registró el reporte en servidor:', e);
+        }
+        setHistPage(1);
+        await cargarHistorial(1);
+        setUltimoResumen({ filas: totalFilas, tipo: metaTipo?.label ?? tipo });
+        const etiquetaFmt = metaFormato?.label ?? formatoSalida.toUpperCase();
+        setDescargaPendiente({ blob, filename: nombreArchivo });
+        setExitoMsg(
+          `Reporte ${etiquetaFmt} consolidado listo (${totalFilas} filas en 4 secciones). Registrado en el historial. Pulse «Descargar archivo» abajo.`
+        );
+        return;
+      }
+
+      const p = await obtenerDatosReportePorTipo(tipo, desde, hasta);
+      const { headers, keys, rows, slug } = p;
+      const baseNombre = `reporte_${slug}_${stamp}`;
       const nombreArchivo = `${baseNombre}.${ext}`;
 
+      let blob;
       if (formatoSalida === 'xlsx') {
-        downloadXlsxReport(nombreArchivo, headers, keys, rows);
+        blob = buildXlsxReportBlob(headers, keys, rows);
       } else if (formatoSalida === 'pdf') {
-        downloadPdfReport(
-          nombreArchivo,
+        blob = buildPdfReportBlob(
           `MYM Tecnología — ${metaTipo?.label ?? tipo}`,
           headers,
           keys,
           rows
         );
       } else {
-        downloadCsvReport(nombreArchivo, headers, keys, rows);
+        blob = buildCsvReportBlob(headers, keys, rows);
       }
 
       try {
@@ -564,8 +619,9 @@ export function ReportesPage() {
 
       setUltimoResumen({ filas: rows.length, tipo: metaTipo?.label ?? tipo });
       const etiquetaFmt = metaFormato?.label ?? formatoSalida.toUpperCase();
+      setDescargaPendiente({ blob, filename: nombreArchivo });
       setExitoMsg(
-        `Archivo ${etiquetaFmt} descargado: ${rows.length} filas. Quedó registrado en el historial.`
+        `Reporte ${etiquetaFmt} listo (${rows.length} filas). Registrado en el historial. Pulse «Descargar archivo» abajo.`
       );
     } catch (e) {
       setError(e.message || 'No se pudo generar el reporte');
@@ -583,6 +639,24 @@ export function ReportesPage() {
     cargarHistorial
   ]);
 
+  const bloqueDescargaManual =
+    descargaPendiente == null ? null : (
+      <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-4 py-3 space-y-2 shadow-sm">
+        <p className="text-sm font-semibold text-amber-950">Archivo listo</p>
+        <p className="font-mono text-xs text-amber-900 break-all">{descargaPendiente.filename}</p>
+        <button
+          type="button"
+          className="inline-flex items-center justify-center rounded-lg bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+          onClick={() => {
+            downloadBlobAsFile(descargaPendiente.blob, descargaPendiente.filename);
+            setDescargaPendiente(null);
+          }}
+        >
+          Descargar archivo
+        </button>
+      </div>
+    );
+
   return (
     <div className="space-y-6">
       <div>
@@ -594,6 +668,9 @@ export function ReportesPage() {
         >
           Abrir generador de reportes
         </button>
+        {!modalOpen && bloqueDescargaManual && (
+          <div className="mt-4 max-w-lg">{bloqueDescargaManual}</div>
+        )}
       </div>
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ring-1 ring-amber-100/30">
@@ -1135,6 +1212,7 @@ export function ReportesPage() {
                 {exitoMsg}
               </div>
             )}
+            {bloqueDescargaManual && <div className="mt-4">{bloqueDescargaManual}</div>}
 
             <div className="mt-4 space-y-4">
               <fieldset>
@@ -1160,6 +1238,7 @@ export function ReportesPage() {
                           setFormatoSalida(f.id);
                           setExitoMsg('');
                           setError('');
+                          setDescargaPendiente(null);
                         }}
                         className="mt-0.5"
                       />
@@ -1182,6 +1261,7 @@ export function ReportesPage() {
                     setTipo(e.target.value);
                     setExitoMsg('');
                     setError('');
+                    setDescargaPendiente(null);
                   }}
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 >
@@ -1242,7 +1322,7 @@ export function ReportesPage() {
                 onClick={() => void generarReporte()}
                 className="rounded-lg bg-brand-yellow px-4 py-2 text-sm font-semibold text-brand-dark hover:opacity-95 disabled:opacity-50"
               >
-                {loading ? 'Generando…' : `Generar y descargar (${metaFormato?.label ?? formatoSalida})`}
+                {loading ? 'Generando…' : `Generar reporte (${metaFormato?.label ?? formatoSalida})`}
               </button>
             </div>
           </div>
