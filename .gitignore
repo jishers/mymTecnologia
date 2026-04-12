@@ -1,0 +1,32 @@
+# Dependencias (instalar con npm install)
+node_modules/
+
+# Build del frontend (regenerar con npm run build)
+frontend/dist/
+
+# Variables de entorno (no subir secretos)
+.env
+.env.*
+!.env.example
+
+# Logs y depuración
+*.log
+npm-debug.log*
+logs/
+
+# Caché de herramientas
+frontend/node_modules/.vite/
+.cache/
+
+# Tests / cobertura
+coverage/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editores (opcional; quite la línea si quiere compartir ajustes del equipo)
+.idea/
+*.swp
+*.swo
