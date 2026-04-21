@@ -117,11 +117,11 @@ body {
   }
 
   .mym-table {
-    @apply border-collapse w-full max-w-full text-xs leading-snug text-slate-800;
+    @apply border-collapse w-full max-w-full leading-snug text-slate-800;
   }
 
   .mym-table thead th {
-    @apply font-bold text-xs sm:text-[13px] uppercase tracking-wide text-slate-900 leading-tight;
+    @apply font-bold uppercase tracking-wide text-slate-900 leading-tight;
   }
 
   .mym-table tbody {
@@ -233,3 +233,42 @@ body {
   }
 }
 
+/*
+ * Tablas MYM: ~2 px menos que el tamaño Tailwind equivalente (solo <table>, incl. variaciones text-*).
+ * Fuera de @layer para que !important gane a utilidades aplicadas en el mismo elemento.
+ */
+table.mym-table {
+  font-size: calc(0.75rem - 2px) !important;
+}
+
+table.mym-table.text-sm {
+  font-size: calc(0.875rem - 2px) !important;
+}
+
+table.mym-table.text-\[11px\] {
+  font-size: calc(11px - 2px) !important;
+}
+
+@media (min-width: 640px) {
+  table.mym-table.sm\:text-sm {
+    font-size: calc(0.875rem - 2px) !important;
+  }
+
+  table.mym-table.sm\:text-xs {
+    font-size: calc(0.75rem - 2px) !important;
+  }
+
+  table.mym-table.text-\[11px\].sm\:text-xs {
+    font-size: calc(0.75rem - 2px) !important;
+  }
+}
+
+table.mym-table thead th {
+  font-size: calc(0.75rem - 2px) !important;
+}
+
+@media (min-width: 640px) {
+  table.mym-table thead th {
+    font-size: calc(13px - 2px) !important;
+  }
+}

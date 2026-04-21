@@ -30,3 +30,10 @@ export const uploadImagenProducto = multer({
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB
 });
 
+/** Importación masiva: varias imágenes con fieldnames `imagen_0`, `imagen_1`, … */
+export const uploadImagenesImportProductos = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024, files: 600 }
+}).any();
+

@@ -32,4 +32,12 @@ describe('API — rutas protegidas (operaciones-datos, importar productos)', () 
     const res = await request(app).get('/api/reportes/historial').expect(401);
     assert.ok(res.body.mensaje);
   });
+
+  it('POST /api/auth/verificar-contrasena sin token responde 401', async () => {
+    const res = await request(app)
+      .post('/api/auth/verificar-contrasena')
+      .send({ contraseña: 'x' })
+      .expect(401);
+    assert.ok(res.body.mensaje);
+  });
 });

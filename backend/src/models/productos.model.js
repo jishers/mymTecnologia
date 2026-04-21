@@ -263,7 +263,10 @@ export const obtenerProductosPaginados = async (filtros, limit, offset) => {
   let where = 'WHERE 1=1';
   const valores = [];
 
-  if (filtros.estado) {
+  /** Catálogo tienda pública: activos y agotados (sin inactivos/standby) */
+  if (filtros.catalogo_tienda) {
+    where += ` AND p.estado IN ('activo', 'sin_stock')`;
+  } else if (filtros.estado) {
     const est = String(filtros.estado).toLowerCase();
     if (est === 'activo') {
       where += ` AND p.estado = 'activo' AND p.stock_actual > 0`;

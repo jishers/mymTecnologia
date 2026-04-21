@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getStoredToken, useAuth } from '../context/AuthContext.jsx';
 import { formatCOP } from '../utils/currency.js';
 import {
@@ -10,6 +10,7 @@ import {
 import { CIUDADES_COLOMBIA } from '../utils/ciudadesColombia.js';
 import { GarantiasModal } from '../components/GarantiasModal.jsx';
 import { MYM_PAGE_SIZE } from '../constants/paginacion.js';
+import { STORAGE_CARRITO_PARA_VENTA } from '../constants/ventaDesdeCatalogo.js';
 
 const PASOS = [
   { id: 1, titulo: 'Cliente', desc: 'Quién compra (nuevo o existente)' },
@@ -201,6 +202,9 @@ export function VentasPage() {
   const [showGarantiasModal, setShowGarantiasModal] = useState(false);
   const [garantiaPrefDetalle, setGarantiaPrefDetalle] = useState(null);
 
+  /** Importación única del carrito del Catálogo completo → modal Nueva venta */
+  const importCarritoCatalogoHechoRef = useRef(false);
+
   const cargarIndiceFacturas = useCallback(async () => {
     const m = new Map();
     const limit = 100;
@@ -375,6 +379,77 @@ export function VentasPage() {
   useEffect(() => {
     void cargarVentas();
   }, [cargarVentas]);
+
+  useEffect(() => {
+    if (importCarritoCatalogoHechoRef.current) return;
+    if (productos.length === 0) return;
+    let raw;
+    try {
+      raw = sessionStorage.getItem(STORAGE_CARRITO_PARA_VENTA);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      sessionStorage.removeItem(STORAGE_CARRITO_PARA_VENTA);
+      return;
+    }
+    const items = data?.items;
+    if (!Array.isArray(items) || items.length === 0) {
+      sessionStorage.removeItem(STORAGE_CARRITO_PARA_VENTA);
+      return;
+    }
+
+    const lineas = [];
+    for (const t of items) {
+      const id = Number(t.id_producto);
+      const prod = productos.find((p) => Number(p.id_producto) === id);
+      if (!prod) continue;
+      const stock = Number(prod.stock_actual) || 0;
+      if (stock < 1) continue;
+      const cant = Math.min(Math.max(1, Number(t.cantidad) || 1), stock);
+      const precio = Number(prod.precio_producto_venta) || 0;
+      lineas.push({
+        id_producto: prod.id_producto,
+        nombre: prod.nombre_producto,
+        precio_lista: precio,
+        descuento_pct: 0,
+        precio_unitario: precio,
+        cantidad: cant,
+        subtotal: precio * cant,
+        stock_max: stock,
+        nombre_categoria: prod.nombre_categoria,
+        nombre_marca: prod.nombre_marca,
+        imagen: prod.imagen,
+        garantia_dias: ''
+      });
+    }
+
+    importCarritoCatalogoHechoRef.current = true;
+    sessionStorage.removeItem(STORAGE_CARRITO_PARA_VENTA);
+
+    const omitidos = items.length - lineas.length;
+    setVentaForm({
+      ...ventaFormInicial,
+      productos: lineas
+    });
+    setPaso(1);
+    setModalError(
+      omitidos > 0
+        ? `${omitidos} producto(s) no se pudieron cargar (sin stock o ya no están en inventario activo). Revise el carrito.`
+        : ''
+    );
+    setBuscarProducto('');
+    setMostrarRegistroCliente(false);
+    setNuevoCliente(nuevoClienteInicial);
+    setBuscarCliente('');
+    setFiltroIdCategoriaVenta('');
+    setFiltroIdMarcaVenta('');
+    setShowModal(true);
+  }, [productos]);
 
   const abrirModal = () => {
     setVentaForm(ventaFormInicial);

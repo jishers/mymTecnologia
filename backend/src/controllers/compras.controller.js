@@ -7,7 +7,8 @@ import {
   obtenerCompras,
   obtenerCompraPorId,
   anularCompraEnTransaccion,
-  compraPuedeAnularPorPlazoEntrega
+  compraPuedeAnularPorPlazoEntrega,
+  marcarCompraRecibida
 } from '../models/compras.model.js';
 
 import { obtenerProveedorActivoPorId } from '../models/proveedores.model.js';
@@ -198,6 +199,20 @@ export const anularCompra = async (req, res) => {
   if (!compraPrev) {
     return res.status(404).json({ mensaje: 'Compra no encontrada' });
   }
+  if (compraPrev.estado !== 'registrada') {
+    return res.status(400).json({
+      mensaje:
+        compraPrev.estado === 'recibida'
+          ? 'Esta compra ya fue marcada como recibida o autorizada y no puede anularse.'
+          : 'Solo se pueden anular compras en estado «registrada».'
+    });
+  }
+  if (compraPrev.tiene_productos_standby === false) {
+    return res.status(400).json({
+      mensaje:
+        'La compra ya está autorizada: todos los productos están en inventario activo. No puede anularse la compra completa.'
+    });
+  }
   if (!compraPuedeAnularPorPlazoEntrega(compraPrev)) {
     return res.status(400).json({
       mensaje:
@@ -230,5 +245,42 @@ export const anularCompra = async (req, res) => {
     });
   } finally {
     connection.release();
+  }
+};
+
+/** Marca la compra como recibida/autorizada; cierra la posibilidad de anulación. */
+export const marcarCompraRecibidaController = async (req, res) => {
+  const { id } = req.params;
+  const idNum = parseInt(id, 10);
+  if (!Number.isFinite(idNum)) {
+    return res.status(400).json({ mensaje: 'ID de compra inválido' });
+  }
+  try {
+    const compra = await marcarCompraRecibida(idNum);
+    res.json({
+      mensaje: 'Compra marcada como recibida (autorizada). Ya no puede anularse.',
+      compra
+    });
+  } catch (error) {
+    const msg = error.message || String(error);
+    const errno = error.errno ?? error.parent?.errno ?? error.original?.errno;
+    if (msg.includes('no encontrada') || msg.includes('Solo se pueden marcar')) {
+      return res.status(400).json({ mensaje: msg });
+    }
+    if (
+      errno === 1265 ||
+      /Data truncated|Incorrect.*value.*estado/i.test(msg) ||
+      (/recibida/i.test(msg) && /enum|column/i.test(msg))
+    ) {
+      return res.status(503).json({
+        mensaje:
+          'Falta el valor «recibida» en la columna compras.estado. Reinicie el servidor del backend para aplicar la migración automática, o ejecute en MySQL: ALTER TABLE compras MODIFY COLUMN estado ENUM(\'registrada\',\'recibida\',\'anulada\') NOT NULL DEFAULT \'registrada\'.',
+        error: msg
+      });
+    }
+    res.status(500).json({
+      mensaje: 'Error al actualizar la compra',
+      error: msg
+    });
   }
 };

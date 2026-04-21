@@ -3,6 +3,7 @@ import {
   registrarUsuario,
   iniciarSesion,
   verificarToken,
+  verificarContrasenaSesion,
   solicitudRecuperacionClave,
   enviarCodigoRecuperacionContrasena,
   verificarCodigoRecuperacionContrasena,
@@ -22,6 +23,7 @@ router.post('/restablecer-contrasena-codigo', restablecerContrasenaConCodigo);
 
 // Ruta protegida (requiere autenticación)
 router.get('/verificar', autenticar, verificarToken);
+router.post('/verificar-contrasena', autenticar, verificarContrasenaSesion);
 
 export default router;
 

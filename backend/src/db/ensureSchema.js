@@ -320,6 +320,30 @@ export async function ensureComprasMotivoAnulacionColumn() {
   }
 }
 
+/** compras.estado debe incluir «recibida» (compra autorizada / inventario). */
+export async function ensureComprasEstadoRecibidaEnum() {
+  try {
+    if (!(await tableExists('compras'))) return;
+    const [rows] = await sequelize.query(`
+      SELECT COLUMN_TYPE
+      FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'compras'
+        AND COLUMN_NAME = 'estado'
+    `);
+    const ct = String(rows[0]?.COLUMN_TYPE || '');
+    if (ct.includes('recibida')) return;
+
+    await sequelize.query(`
+      ALTER TABLE compras
+      MODIFY COLUMN estado ENUM('registrada','recibida','anulada') NOT NULL DEFAULT 'registrada'
+    `);
+    console.log('[BD] compras.estado: valor recibida añadido al ENUM.');
+  } catch (e) {
+    console.warn('[BD] ensureComprasEstadoRecibidaEnum:', e.message);
+  }
+}
+
 export async function ensureProductosEstadoStandbyEnum() {
   try {
     const [rows] = await sequelize.query(`
@@ -901,6 +925,7 @@ export async function ensureDatabaseSchema() {
     await ensureGarantiasCasosTable();
     await ensureGarantiasCasosCoherenceTriggers();
     await ensureComprasMotivoAnulacionColumn();
+    await ensureComprasEstadoRecibidaEnum();
     await ensureProductosEstadoStandbyEnum();
     await ensureMejorasIntegridadBd();
     await sincronizarEstadosProductosInventario();

@@ -14,7 +14,8 @@ export const ENCABEZADOS_PLANTILLA = [
   'precio_venta',
   'margen_pct',
   'stock',
-  'stock_minimo'
+  'stock_minimo',
+  'imagen'
 ];
 
 function normalizeKey(h) {
@@ -37,7 +38,11 @@ function alias(k) {
     margen: 'margen_pct',
     porcentaje_margen: 'margen_pct',
     ganancia_pct: 'margen_pct',
-    pct_margen: 'margen_pct'
+    pct_margen: 'margen_pct',
+    imagen: 'nombre_imagen',
+    archivo_imagen: 'nombre_imagen',
+    archivo_foto: 'nombre_imagen',
+    foto: 'nombre_imagen'
   };
   return m[k] || k;
 }
@@ -148,7 +153,8 @@ export function parseMatrixPlantillaProductos(matrix) {
       nombre_categoria: get('nombre_categoria'),
       nombre_marca: get('nombre_marca'),
       id_categoria: get('id_categoria'),
-      id_marca: get('id_marca')
+      id_marca: get('id_marca'),
+      nombre_imagen: get('nombre_imagen')
     };
 
     const nombreTrim = String(obj.nombre_producto || '').trim();
@@ -177,34 +183,47 @@ export function parsePlantillaProductosCsv(text) {
   return parseMatrixPlantillaProductos(matrix);
 }
 
-export function parsePlantillaProductosXlsx(arrayBuffer) {
+/** Matriz cruda (fila 0 = encabezados) para emparejar imágenes incrustadas en el .xlsx */
+export function readPlantillaXlsxMatrix(arrayBuffer) {
   const wb = XLSX.read(arrayBuffer, { type: 'array' });
   const sheetName = wb.SheetNames[0];
   if (!sheetName) {
     throw new Error('El libro Excel no tiene hojas.');
   }
   const sheet = wb.Sheets[sheetName];
-  const matrix = XLSX.utils.sheet_to_json(sheet, {
+  return XLSX.utils.sheet_to_json(sheet, {
     header: 1,
     defval: '',
     raw: false
   });
+}
+
+export function parsePlantillaProductosXlsx(arrayBuffer) {
+  const matrix = readPlantillaXlsxMatrix(arrayBuffer);
   return parseMatrixPlantillaProductos(matrix);
+}
+
+/** Índice 0-based de la columna imagen (nombre_imagen / imagen), o -1. */
+export function getImagenColumnIndexFromMatrix(matrix) {
+  if (!matrix?.length) return -1;
+  const headerCells = matrix[0].map((c) => normalizeKey(String(c ?? '')));
+  const headers = headerCells.map(alias);
+  return headers.indexOf('nombre_imagen');
 }
 
 export function plantillaProductosCsvContenido() {
   const header =
-    'nombre_producto,descripcion,nombre_categoria,nombre_marca,costo,precio_venta,margen_pct,stock,stock_minimo\n';
+    'nombre_producto,descripcion,nombre_categoria,nombre_marca,costo,precio_venta,margen_pct,stock,stock_minimo,imagen\n';
   const ejemplo =
-    'Cable USB-C 1m,USB 3.2 gen1 carga rápida,Electrónica,Marca X,8000,15000,87.5,50,10\n';
+    'Cable USB-C 1m,USB 3.2 gen1 carga rápida,Electrónica,Marca X,8000,15000,87.5,50,10,\n';
   return '\uFEFF' + header + ejemplo;
 }
 
 export function plantillaProductosCsvContenidoPuntoYComa() {
   const header =
-    'nombre_producto;descripcion;nombre_categoria;nombre_marca;costo;precio_venta;margen_pct;stock;stock_minimo\n';
+    'nombre_producto;descripcion;nombre_categoria;nombre_marca;costo;precio_venta;margen_pct;stock;stock_minimo;imagen\n';
   const ejemplo =
-    'Cable USB-C 1m;USB 3.2 gen1 carga rápida;Electrónica;Marca X;8000;15000;87.5;50;10\n';
+    'Cable USB-C 1m;USB 3.2 gen1 carga rápida;Electrónica;Marca X;8000;15000;87.5;50;10;\n';
   return '\uFEFF' + header + ejemplo;
 }
 
@@ -220,7 +239,8 @@ export function descargarPlantillaProductosXlsx() {
       'precio_venta',
       'margen_pct',
       'stock',
-      'stock_minimo'
+      'stock_minimo',
+      'imagen'
     ],
     [
       'Cable USB-C 1m',
@@ -231,7 +251,8 @@ export function descargarPlantillaProductosXlsx() {
       15000,
       87.5,
       50,
-      10
+      10,
+      ''
     ]
   ];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -244,7 +265,8 @@ export function descargarPlantillaProductosXlsx() {
     { wch: 12 },
     { wch: 11 },
     { wch: 8 },
-    { wch: 12 }
+    { wch: 12 },
+    { wch: 22 }
   ];
   XLSX.utils.book_append_sheet(wb, ws, 'Productos');
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -271,7 +293,8 @@ const FILA_EJEMPLO_PLANTILLA = [
   '15000',
   '87.5',
   '50',
-  '10'
+  '10',
+  'inserte imagen en celda o nombre.jpg + ZIP'
 ];
 
 export function descargarPlantillaProductosPdf() {

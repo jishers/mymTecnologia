@@ -641,12 +641,10 @@ export function ReportesPage() {
 
   const bloqueDescargaManual =
     descargaPendiente == null ? null : (
-      <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-4 py-3 space-y-2 shadow-sm">
-        <p className="text-sm font-semibold text-amber-950">Archivo listo</p>
-        <p className="font-mono text-xs text-amber-900 break-all">{descargaPendiente.filename}</p>
+      <div className="flex justify-center">
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-lg bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+          className="inline-flex items-center justify-center rounded-lg bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-yellow hover:text-brand-dark hover:shadow-md active:translate-y-0 active:bg-yellow-400 active:text-brand-dark active:shadow-sm"
           onClick={() => {
             downloadBlobAsFile(descargaPendiente.blob, descargaPendiente.filename);
             setDescargaPendiente(null);
@@ -669,7 +667,7 @@ export function ReportesPage() {
           Abrir generador de reportes
         </button>
         {!modalOpen && bloqueDescargaManual && (
-          <div className="mt-4 max-w-lg">{bloqueDescargaManual}</div>
+          <div className="mt-4 max-w-lg mx-auto">{bloqueDescargaManual}</div>
         )}
       </div>
 

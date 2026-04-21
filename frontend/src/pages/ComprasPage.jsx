@@ -89,6 +89,15 @@ function fechaLimiteAnulacionCompra(detalle) {
   return limite;
 }
 
+/** Coherente con el backend: anular solo si la API indica `puede_anular` o reglas legacy. */
+function puedeAnularCompraDetalle(c) {
+  if (!c || c.estado !== 'registrada') return false;
+  if (c.puede_anular === true) return true;
+  if (c.tiene_productos_standby === false) return false;
+  if (c.puede_anular === false) return false;
+  return c.puede_anular_por_plazo_entrega !== false;
+}
+
 export function ComprasPage() {
   const [compras, setCompras] = useState([]);
   const [totalLista, setTotalLista] = useState(0);
@@ -115,6 +124,10 @@ export function ComprasPage() {
   const [motivoAnulacion, setMotivoAnulacion] = useState('');
   const [anulando, setAnulando] = useState(false);
   const [errorAnular, setErrorAnular] = useState('');
+  const [marcandoRecibida, setMarcandoRecibida] = useState(false);
+  const [showModalAutorizarCompra, setShowModalAutorizarCompra] = useState(false);
+  /** Tras guardar ficha desde el modal «Compra autorizada», recargar este detalle. */
+  const [idCompraTrasFichaAutorizar, setIdCompraTrasFichaAutorizar] = useState(null);
 
   const [ultimaCompraId, setUltimaCompraId] = useState(null);
   const [showNuevoProductoModal, setShowNuevoProductoModal] = useState(false);
@@ -425,6 +438,25 @@ export function ComprasPage() {
 
   const handleProductoModalExitoso = () => {
     recargarSoloProductos();
+    if (idCompraTrasFichaAutorizar != null) {
+      const idC = idCompraTrasFichaAutorizar;
+      setIdCompraTrasFichaAutorizar(null);
+      setShowNuevoProductoModal(false);
+      setProductoIdModal(null);
+      void (async () => {
+        try {
+          setLoadingDetalle(true);
+          const res = await fetch(`/api/compras/${idC}`);
+          if (res.ok) {
+            const data = await res.json();
+            setDetalleCompra(data);
+          }
+        } finally {
+          setLoadingDetalle(false);
+        }
+      })();
+      return;
+    }
     if (productoIdModal != null) {
       setColaCompletarProductos((prev) => {
         const rest = prev.slice(1);
@@ -549,6 +581,39 @@ export function ComprasPage() {
     }
   };
 
+  const enviarMarcarRecibida = async () => {
+    if (!detalleCompra?.id_compra) return;
+    setError('');
+    setMarcandoRecibida(true);
+    try {
+      const t = getStoredToken();
+      const res = await fetch(`/api/compras/${detalleCompra.id_compra}/recibida`, {
+        method: 'POST',
+        headers: {
+          ...(t ? { Authorization: `Bearer ${t}` } : {})
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.mensaje || `Error ${res.status}`);
+      }
+      setShowModalAutorizarCompra(false);
+      await verDetalle(detalleCompra.id_compra);
+      await cargarCompras();
+    } catch (e) {
+      setError(e.message || 'No se pudo marcar la compra como recibida');
+    } finally {
+      setMarcandoRecibida(false);
+    }
+  };
+
+  const abrirCompletarFichaDesdeAutorizar = (idProducto) => {
+    if (!detalleCompra?.id_compra) return;
+    setIdCompraTrasFichaAutorizar(detalleCompra.id_compra);
+    setProductoIdModal(idProducto);
+    setShowNuevoProductoModal(true);
+  };
+
   const resumenDetalleIva =
     detalleCompra?.detalle?.reduce(
       (acc, d) => {
@@ -659,6 +724,7 @@ export function ComprasPage() {
             >
               <option value="">Todos</option>
               <option value="registrada">Registrada</option>
+              <option value="recibida">Recibida / autorizada</option>
               <option value="anulada">Anulada</option>
             </select>
           </div>
@@ -709,13 +775,19 @@ export function ComprasPage() {
                   </td>
                   <td className="px-3 py-2">
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium border ${
                         c.estado === 'registrada'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : c.estado === 'recibida'
+                            ? 'bg-sky-50 text-sky-800 border-sky-200'
+                            : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}
                     >
-                      {c.estado === 'registrada' ? 'Registrada' : 'Anulada'}
+                      {c.estado === 'registrada'
+                        ? 'Registrada'
+                        : c.estado === 'recibida'
+                          ? 'Recibida / autorizada'
+                          : 'Anulada'}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -1216,14 +1288,24 @@ export function ComprasPage() {
                     <span className="text-slate-500">Estado:</span>
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium border ${
-                        detalleCompra.estado === 'registrada'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-slate-100 text-slate-700 border-slate-200'
+                        detalleCompra.estado === 'anulada'
+                          ? 'bg-slate-100 text-slate-700 border-slate-200'
+                          : detalleCompra.estado === 'recibida'
+                            ? 'bg-sky-50 text-sky-800 border-sky-200'
+                            : detalleCompra.estado === 'registrada' &&
+                                detalleCompra.tiene_productos_standby === false
+                              ? 'bg-violet-50 text-violet-800 border-violet-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       }`}
                     >
-                      {detalleCompra.estado === 'registrada'
-                        ? 'Registrada'
-                        : 'Anulada'}
+                      {detalleCompra.estado === 'anulada'
+                        ? 'Anulada'
+                        : detalleCompra.estado === 'recibida'
+                          ? 'Recibida / autorizada'
+                          : detalleCompra.estado === 'registrada' &&
+                              detalleCompra.tiene_productos_standby === false
+                            ? 'Autorizada (inventario activo)'
+                            : 'Registrada'}
                     </span>
                   </div>
                   {detalleCompra.estado === 'anulada' &&
@@ -1236,7 +1318,9 @@ export function ComprasPage() {
                       </div>
                     )}
 
-                  {fechaLimiteAnulacionCompra(detalleCompra) != null && (
+                  {fechaLimiteAnulacionCompra(detalleCompra) != null &&
+                    detalleCompra.estado === 'registrada' &&
+                    detalleCompra.tiene_productos_standby !== false && (
                     <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-700 space-y-1">
                       <p>
                         <span className="text-slate-500">Tiempo de entrega (proveedor):</span>{' '}
@@ -1257,7 +1341,25 @@ export function ComprasPage() {
                     </div>
                   )}
 
+                  {detalleCompra.estado === 'recibida' && (
+                    <div className="rounded-lg border border-sky-200 bg-sky-50/90 px-3 py-2 text-xs text-sky-950 leading-relaxed">
+                      <span className="font-semibold">Compra recibida o autorizada.</span>{' '}
+                      La anulación de la compra completa no está disponible (incluido antes del plazo
+                      de entrega del proveedor).
+                    </div>
+                  )}
+
                   {detalleCompra.estado === 'registrada' &&
+                    detalleCompra.tiene_productos_standby === false && (
+                      <div className="rounded-lg border border-violet-200 bg-violet-50/90 px-3 py-2 text-xs text-violet-950 leading-relaxed">
+                        <span className="font-semibold">Inventario activo.</span> Todos los productos de
+                        esta compra ya están fuera de standby. La compra se considera autorizada; puede
+                        confirmar el registro formal con «Compra autorizada» si aún no lo hizo.
+                      </div>
+                    )}
+
+                  {detalleCompra.estado === 'registrada' &&
+                    detalleCompra.tiene_productos_standby !== false &&
                     detalleCompra.puede_anular_por_plazo_entrega === false && (
                       <div className="rounded-lg border border-sky-200 bg-sky-50/90 px-3 py-2 text-xs text-sky-950 leading-relaxed">
                         <span className="font-semibold">Plazo de anulación vencido.</span>{' '}
@@ -1278,6 +1380,7 @@ export function ComprasPage() {
                         <th className="text-right px-2 py-2">Base (DIAN)</th>
                         <th className="text-right px-2 py-2">IVA</th>
                         <th className="text-right px-2 py-2">Total compra</th>
+                        <th className="text-left px-2 py-2">Inventario</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1315,6 +1418,17 @@ export function ComprasPage() {
                             <td className="px-2 py-2 text-right font-semibold whitespace-nowrap">
                               {formatCOP(totL)}
                             </td>
+                            <td className="px-2 py-2">
+                              <span
+                                className={`inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                                  String(d.producto_estado || '').toLowerCase() === 'standby'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-emerald-50 text-emerald-800'
+                                }`}
+                              >
+                                {d.producto_estado || '—'}
+                              </span>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1343,8 +1457,16 @@ export function ComprasPage() {
                     >
                       Cerrar
                     </button>
-                    {detalleCompra.estado === 'registrada' &&
-                      detalleCompra.puede_anular_por_plazo_entrega !== false && (
+                    {detalleCompra.estado === 'registrada' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowModalAutorizarCompra(true)}
+                        className="rounded-lg border border-sky-300 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100"
+                      >
+                        Compra autorizada
+                      </button>
+                    )}
+                    {puedeAnularCompraDetalle(detalleCompra) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1359,6 +1481,85 @@ export function ComprasPage() {
                     )}
                   </div>
                 </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showModalAutorizarCompra && detalleCompra && (
+        <div className="fixed inset-0 z-[47] flex items-center justify-center bg-brand-dark/55 backdrop-blur-sm p-4">
+          <div
+            className="w-full max-w-lg rounded-xl bg-white shadow-xl p-6 max-h-[90vh] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="autorizar-compra-titulo"
+          >
+            <h3
+              id="autorizar-compra-titulo"
+              className="text-lg font-semibold text-slate-900"
+            >
+              Compra autorizada — pasar al inventario activo
+            </h3>
+            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+              Los productos nuevos en una compra quedan en <strong>standby</strong> hasta completar la
+              ficha y activarlos. Cuando todos pasen a inventario activo, la compra se entiende
+              autorizada y el botón «Anular compra» deja de mostrarse.
+            </p>
+            {(() => {
+              const lineasStandby = (detalleCompra.detalle || []).filter(
+                (d) => String(d.producto_estado || '').toLowerCase() === 'standby'
+              );
+              return lineasStandby.length > 0 ? (
+                <ul className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                  {lineasStandby.map((d) => (
+                    <li
+                      key={d.id_detalle_compra_producto}
+                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-sm"
+                    >
+                      <span className="font-medium text-slate-900">
+                        {d.nombre_producto}{' '}
+                        <span className="text-amber-800 text-xs">(standby)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowModalAutorizarCompra(false);
+                          abrirCompletarFichaDesdeAutorizar(d.id_producto);
+                        }}
+                        className="shrink-0 rounded-lg bg-brand-yellow px-3 py-1.5 text-xs font-semibold text-brand-dark hover:bg-yellow-400"
+                      >
+                        Completar ficha en inventario
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-sm text-slate-700 border-t border-slate-100 pt-4">
+                  No hay productos en standby en esta compra: todos están en inventario activo. Confirme
+                  el registro formal para cerrar el flujo.
+                </p>
+              );
+            })()}
+            <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end mt-6">
+              <button
+                type="button"
+                onClick={() => setShowModalAutorizarCompra(false)}
+                className="btn-modal-dismiss-bordered py-2.5"
+              >
+                Cerrar
+              </button>
+              {(detalleCompra.detalle || []).every(
+                (d) => String(d.producto_estado || '').toLowerCase() !== 'standby'
+              ) && (
+                <button
+                  type="button"
+                  disabled={marcandoRecibida}
+                  onClick={() => void enviarMarcarRecibida()}
+                  className="rounded-lg bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {marcandoRecibida ? 'Guardando…' : 'Confirmar compra autorizada'}
+                </button>
               )}
             </div>
           </div>
@@ -1509,6 +1710,7 @@ export function ComprasPage() {
         onClose={() => {
           setShowNuevoProductoModal(false);
           setProductoIdModal(null);
+          setIdCompraTrasFichaAutorizar(null);
         }}
         onSuccess={handleProductoModalExitoso}
       />

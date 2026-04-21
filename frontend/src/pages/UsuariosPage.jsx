@@ -74,8 +74,6 @@ export function UsuariosPage() {
   const [modalUsuarioOpen, setModalUsuarioOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
   const [formUsuario, setFormUsuario] = useState(formUsuarioVacio);
-  /** Texto para acotar la lista de roles en el modal de usuario */
-  const [buscarRolModal, setBuscarRolModal] = useState('');
 
   const [panelRolesOpen, setPanelRolesOpen] = useState(false);
   const [modalRolOpen, setModalRolOpen] = useState(false);
@@ -215,6 +213,27 @@ export function UsuariosPage() {
     [roles]
   );
 
+  /** Usuario que se está editando en el modal (null = alta nueva). */
+  const usuarioEdicionActual = useMemo(
+    () =>
+      editingUserId != null
+        ? usuarios.find((u) => u.id_usuario === editingUserId) ?? null
+        : null,
+    [editingUserId, usuarios]
+  );
+
+  /**
+   * En alta o edición de no-admin: no ofrecer Administrador (solo puede existir un administrador).
+   * Si se edita al administrador, sí se muestra ese rol para no forzar otro.
+   */
+  const rolesElegiblesModal = useMemo(() => {
+    const editaAdministradorActual =
+      usuarioEdicionActual?.rol?.nombre_rol === 'Administrador';
+    return rolesParaUsuario.filter(
+      (r) => r.nombre_rol !== 'Administrador' || editaAdministradorActual
+    );
+  }, [rolesParaUsuario, usuarioEdicionActual]);
+
   const usuariosFiltrados = useMemo(() => {
     if (filtroEstadoLista === 'activos') return usuarios.filter((u) => usuarioEstaActivo(u));
     return usuarios.filter((u) => !usuarioEstaActivo(u));
@@ -242,21 +261,17 @@ export function UsuariosPage() {
     return roles.find((x) => x.id_rol === Number(formUsuario.id_rol)) ?? null;
   }, [roles, formUsuario.id_rol]);
 
-  /** Opciones del desplegable de rol en el modal: filtro por nombre y siempre incluye el rol ya elegido */
+  /** Opciones del desplegable de rol; si el rol asignado no está en la lista aplicable, se antepone */
   const rolesParaSelectModal = useMemo(() => {
-    const q = buscarRolModal.trim().toLowerCase();
-    const coinciden = rolesParaUsuario.filter(
-      (r) => !q || (r.nombre_rol && String(r.nombre_rol).toLowerCase().includes(q))
-    );
     const idSel = formUsuario.id_rol !== '' && formUsuario.id_rol != null
       ? String(formUsuario.id_rol)
       : '';
-    if (!idSel) return coinciden;
-    const yaIncluido = coinciden.some((r) => String(r.id_rol) === idSel);
-    if (yaIncluido) return coinciden;
-    const elegido = rolesParaUsuario.find((r) => String(r.id_rol) === idSel);
-    return elegido ? [elegido, ...coinciden] : coinciden;
-  }, [rolesParaUsuario, buscarRolModal, formUsuario.id_rol]);
+    if (!idSel) return rolesElegiblesModal;
+    const yaIncluido = rolesElegiblesModal.some((r) => String(r.id_rol) === idSel);
+    if (yaIncluido) return rolesElegiblesModal;
+    const elegido = roles.find((r) => String(r.id_rol) === idSel);
+    return elegido ? [elegido, ...rolesElegiblesModal] : rolesElegiblesModal;
+  }, [rolesElegiblesModal, formUsuario.id_rol, roles]);
 
   const resetEstadoAltaNuevoUsuario = () => {
     setPasoAltaNuevoUsuario(1);
@@ -268,7 +283,6 @@ export function UsuariosPage() {
   const cerrarModalUsuario = () => {
     bulkEditQueueRef.current = [];
     setModalUsuarioOpen(false);
-    setBuscarRolModal('');
     resetEstadoAltaNuevoUsuario();
   };
 
@@ -426,10 +440,12 @@ export function UsuariosPage() {
   const abrirNuevoUsuario = () => {
     setEditingUserId(null);
     resetEstadoAltaNuevoUsuario();
-    setBuscarRolModal('');
+    const opcionesSinAdmin = roles.filter(
+      (r) => r.nombre_rol !== 'Cliente' && r.nombre_rol !== 'Administrador'
+    );
     setFormUsuario({
       ...formUsuarioVacio,
-      id_rol: rolesParaUsuario[0]?.id_rol ?? ''
+      id_rol: opcionesSinAdmin[0]?.id_rol ?? ''
     });
     setModalUsuarioOpen(true);
   };
@@ -438,7 +454,6 @@ export function UsuariosPage() {
     if (!fromBulkQueue) bulkEditQueueRef.current = [];
     setEditingUserId(u.id_usuario);
     resetEstadoAltaNuevoUsuario();
-    setBuscarRolModal('');
     setFormUsuario({
       nombre_usuario: u.nombre_usuario || '',
       correo_usuario: u.correo_usuario || '',
@@ -1469,47 +1484,21 @@ export function UsuariosPage() {
                       </span>
                     </label>
                   )}
-                  <div className="space-y-2">
-                    <div>
-                      <label
-                        htmlFor="modal-usuario-filtro-rol"
-                        className="block text-xs font-medium text-slate-600"
-                      >
-                        Filtrar roles
-                      </label>
-                      <input
-                        id="modal-usuario-filtro-rol"
-                        type="search"
-                        value={buscarRolModal}
-                        onChange={(e) => setBuscarRolModal(e.target.value)}
-                        placeholder="Buscar por nombre de rol…"
-                        autoComplete="off"
-                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-yellow/50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600">Rol</label>
-                      <select
-                        name="id_rol"
-                        value={formUsuario.id_rol}
-                        onChange={(e) => setFormUsuario((p) => ({ ...p, id_rol: e.target.value }))}
-                        required
-                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                      >
-                        {rolesParaSelectModal.map((r) => (
-                          <option key={r.id_rol} value={r.id_rol}>
-                            {r.nombre_rol}
-                          </option>
-                        ))}
-                      </select>
-                      {rolesParaUsuario.length > 0 &&
-                        buscarRolModal.trim() &&
-                        rolesParaSelectModal.length === 0 && (
-                          <p className="mt-1 text-xs text-amber-800">
-                            Ningún rol coincide con el filtro. Borre el texto o elija otro criterio.
-                          </p>
-                        )}
-                    </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600">Rol</label>
+                    <select
+                      name="id_rol"
+                      value={formUsuario.id_rol}
+                      onChange={(e) => setFormUsuario((p) => ({ ...p, id_rol: e.target.value }))}
+                      required
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      {rolesParaSelectModal.map((r) => (
+                        <option key={r.id_rol} value={r.id_rol}>
+                          {r.nombre_rol}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   {rolSeleccionado && (
                     <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">

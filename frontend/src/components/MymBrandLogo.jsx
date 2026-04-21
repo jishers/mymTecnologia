@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Marca MYM (texto estilizado; sustituir por <img> si se añade recurso en /public).
+ * Marca M&M Tecnología: logo en /public/logo-mym-tecnologia.png (variante hero) o texto compacto.
  */
 export function MymBrandLogo({ variant = 'default', className = '' }) {
   if (variant === 'hero') {
@@ -9,11 +9,15 @@ export function MymBrandLogo({ variant = 'default', className = '' }) {
       <span
         className={`inline-flex items-center gap-2 ${className}`}
         role="img"
-        aria-label="MYM Tecnología"
+        aria-label="M&M Tecnología"
       >
-        <span className="rounded-xl bg-brand-yellow px-3 py-1.5 text-xl font-extrabold leading-none text-brand-dark shadow-md">
-          MYM
-        </span>
+        <img
+          src="/logo-mym-tecnologia.png"
+          alt=""
+          width={120}
+          height={40}
+          className="h-10 w-auto max-w-[7.5rem] object-contain object-left rounded-xl shadow-md sm:h-11 sm:max-w-[8.5rem]"
+        />
         <span className="hidden border-l border-white/25 pl-3 text-sm font-semibold tracking-wide text-white sm:inline">
           Tecnología
         </span>

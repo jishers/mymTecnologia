@@ -273,6 +273,12 @@ export const solicitarAltaUsuarioConVerificacion = async (req, res) => {
           'Las cuentas tipo Cliente se registran desde el formulario público de registro'
       });
     }
+    if (rolDestino.nombre_rol === 'Administrador') {
+      return res.status(400).json({
+        mensaje:
+          'No puede asignar el rol Administrador en el alta de un usuario nuevo. Solo puede existir una cuenta administradora.'
+      });
+    }
 
     await invalidarPendientesCorreo(datos.correo_usuario);
     const codigo = generarCodigoSeisDigitos();
@@ -399,6 +405,13 @@ export const confirmarAltaUsuarioConVerificacion = async (req, res) => {
       await marcarPendienteUsado(pend.id_pendiente);
       return res.status(400).json({
         mensaje: 'El rol del alta ya no es válido. Solicite un nuevo código.'
+      });
+    }
+    if (rolDestino.nombre_rol === 'Administrador') {
+      await marcarPendienteUsado(pend.id_pendiente);
+      return res.status(400).json({
+        mensaje:
+          'No puede confirmar el alta con rol Administrador. Solicite un nuevo código con otro rol.'
       });
     }
 
@@ -558,12 +571,36 @@ export const actualizarUsuario = async (req, res) => {
     }
 
     // Verificar si se está cambiando el rol
+    let rolExiste = null;
     if (id_rol) {
-      const rolExiste = await Rol.findByPk(id_rol);
+      rolExiste = await Rol.findByPk(id_rol);
       if (!rolExiste) {
         return res.status(404).json({
           mensaje: 'El rol especificado no existe'
         });
+      }
+    }
+
+    if (
+      id_rol &&
+      usuario.id_rol !== Number(id_rol) &&
+      rolExiste?.nombre_rol === 'Administrador'
+    ) {
+      const rolActual = await Rol.findByPk(usuario.id_rol);
+      const yaEraAdministrador = rolActual?.nombre_rol === 'Administrador';
+      if (!yaEraAdministrador) {
+        const hayOtroAdministrador = await Usuario.count({
+          where: {
+            id_rol: rolExiste.id_rol,
+            id_usuario: { [Op.ne]: usuario.id_usuario }
+          }
+        });
+        if (hayOtroAdministrador >= 1) {
+          return res.status(400).json({
+            mensaje:
+              'Ya existe un usuario con rol Administrador. No puede asignar otro.'
+          });
+        }
       }
     }
 

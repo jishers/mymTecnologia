@@ -3,9 +3,12 @@ import { getStoredToken } from '../context/AuthContext.jsx';
 import {
   parsePlantillaProductosCsv,
   parsePlantillaProductosXlsx,
+  parseMatrixPlantillaProductos,
+  readPlantillaXlsxMatrix,
   descargarPlantillaProductosXlsx,
   descargarPlantillaProductosPdf
 } from '../utils/parsePlantillaProductosCsv.js';
+import { extraerImagenesPorFilaDesdeXlsx } from '../utils/extraerImagenesCeldasXlsx.js';
 
 export function ImportarProductosModal({ open, onClose, onExito }) {
   const [archivoNombre, setArchivoNombre] = useState('');
@@ -14,6 +17,9 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
   const [loading, setLoading] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState('');
+  /** Solo .xlsx OOXML: buffer y matriz para leer imágenes incrustadas en la columna imagen */
+  const [xlsxBuffer, setXlsxBuffer] = useState(null);
+  const [xlsxMatrix, setXlsxMatrix] = useState(null);
 
   const reset = () => {
     setArchivoNombre('');
@@ -21,6 +27,8 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
     setParseError('');
     setResultado(null);
     setError('');
+    setXlsxBuffer(null);
+    setXlsxMatrix(null);
   };
 
   const handleClose = () => {
@@ -39,11 +47,20 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
     setArchivoNombre(file.name);
     try {
       const lower = file.name.toLowerCase();
-      if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+      if (lower.endsWith('.xlsx')) {
         const buf = await file.arrayBuffer();
-        const parsed = parsePlantillaProductosXlsx(buf);
-        setFilas(parsed);
+        setXlsxBuffer(buf);
+        const matrix = readPlantillaXlsxMatrix(buf);
+        setXlsxMatrix(matrix);
+        setFilas(parseMatrixPlantillaProductos(matrix));
+      } else if (lower.endsWith('.xls')) {
+        setXlsxBuffer(null);
+        setXlsxMatrix(null);
+        const buf = await file.arrayBuffer();
+        setFilas(parsePlantillaProductosXlsx(buf));
       } else {
+        setXlsxBuffer(null);
+        setXlsxMatrix(null);
         const text = await file.text();
         const parsed = parsePlantillaProductosCsv(text);
         setFilas(parsed);
@@ -60,17 +77,61 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
     setResultado(null);
     try {
       const t = getStoredToken();
-      const res = await fetch('/api/productos/importar-plantilla', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(t ? { Authorization: `Bearer ${t}` } : {})
-        },
-        body: JSON.stringify({
-          filas,
-          nombre_archivo: archivoNombre || 'importacion.csv'
-        })
-      });
+      const authHeaders = t ? { Authorization: `Bearer ${t}` } : {};
+
+      const archivosImagen = Array.from({ length: filas.length }, () => null);
+
+      if (xlsxBuffer && xlsxMatrix) {
+        const embedded = await extraerImagenesPorFilaDesdeXlsx(xlsxBuffer, xlsxMatrix);
+        embedded.forEach((blob, idx) => {
+          if (blob && idx < archivosImagen.length) {
+            archivosImagen[idx] = blob;
+          }
+        });
+      }
+
+      const tieneArchivos = archivosImagen.some(Boolean);
+
+      const res = tieneArchivos
+        ? await fetch('/api/productos/importar-plantilla', {
+            method: 'POST',
+            headers: authHeaders,
+            body: (() => {
+              const fd = new FormData();
+              fd.append('filas', JSON.stringify(filas));
+              fd.append('nombre_archivo', archivoNombre || 'importacion.csv');
+              archivosImagen.forEach((file, i) => {
+                if (!file) return;
+                const nombre =
+                  file instanceof File && file.name
+                    ? file.name
+                    : (() => {
+                        const t = file.type || '';
+                        const ext = t.includes('png')
+                          ? 'png'
+                          : t.includes('webp')
+                            ? 'webp'
+                            : t.includes('gif')
+                              ? 'gif'
+                              : 'jpg';
+                        return `fila_${i + 1}.${ext}`;
+                      })();
+                fd.append(`imagen_${i}`, file, nombre);
+              });
+              return fd;
+            })()
+          })
+        : await fetch('/api/productos/importar-plantilla', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...authHeaders
+            },
+            body: JSON.stringify({
+              filas,
+              nombre_archivo: archivoNombre || 'importacion.csv'
+            })
+          });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (data.mensaje != null || Array.isArray(data.detalle_errores)) {
@@ -147,7 +208,9 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
             La plantilla incluye descripción, categoría, marca, costo, precio de venta,{' '}
             <strong>margen % sobre costo</strong> (como en el formulario de producto) y stocks. Si
             omite categoría o precio, el producto se crea igual y puede completarlo al editar. Si
-            omite el precio pero indica costo y margen, se calculará el precio al importar.
+            omite el precio pero indica costo y margen, se calculará el precio al importar. En plantilla{' '}
+            <strong>Excel (.xlsx)</strong>, la columna <strong>imagen</strong> puede llevar fotos
+            incrustadas; al importar se suben al inventario.
           </p>
         </div>
 
@@ -168,7 +231,6 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
             Archivo: <span className="font-mono">{archivoNombre}</span>
           </p>
         )}
-
         {parseError && (
           <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
             {parseError}

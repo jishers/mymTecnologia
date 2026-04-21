@@ -50,21 +50,31 @@ export function AuthProvider({ children }) {
   }, [verifySession]);
 
   const login = async (correo_usuario, contraseña) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ correo_usuario, contraseña })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.mensaje || 'No se pudo iniciar sesión');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo_usuario, contraseña })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.mensaje || 'No se pudo iniciar sesión');
+      }
+      if (!data.token) {
+        throw new Error('Respuesta inválida del servidor');
+      }
+      localStorage.setItem(TOKEN_KEY, data.token);
+      setToken(data.token);
+      setUser(data.usuario);
+    } catch (e) {
+      const m = e && e.message ? String(e.message) : '';
+      if (m === 'Failed to fetch' || m === 'NetworkError when attempting to fetch resource.') {
+        throw new Error(
+          'No se pudo conectar con el servidor. Inicie el backend (puerto en .env.development / VITE_PROXY_TARGET) y reinicie «npm run dev».'
+        );
+      }
+      throw e;
     }
-    if (!data.token) {
-      throw new Error('Respuesta inválida del servidor');
-    }
-    localStorage.setItem(TOKEN_KEY, data.token);
-    setToken(data.token);
-    setUser(data.usuario);
   };
 
   const value = {

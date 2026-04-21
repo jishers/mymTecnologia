@@ -11,8 +11,8 @@ import { obtenerClientePorId } from '../models/clientes.model.js';
 import {
   obtenerEmisorFactura,
   calcularTotalesFactura,
-  dibujarFacturaEstiloSiigo
-} from '../utils/facturaPdfSiigo.js';
+  dibujarFacturaFacturamym
+} from '../utils/facturaPdfFacturamym.js';
 
 /* CREAR FACTURA PARA UNA VENTA EXISTENTE */
 export const crearFacturaParaVenta = async (req, res) => {
@@ -140,7 +140,7 @@ export const obtenerFacturaController = async (req, res) => {
   }
 };
 
-/* DESCARGAR FACTURA EN PDF (diseño tipo factura formal / Siigo) */
+/* DESCARGAR FACTURA EN PDF (plantilla Facturamym) */
 export const descargarFacturaPDF = async (req, res) => {
   try {
     const { id } = req.params;
@@ -185,7 +185,7 @@ export const descargarFacturaPDF = async (req, res) => {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename=factura_${emisor.prefijo}_${factura.numero_factura}.pdf`
+      `inline; filename=Facturamym_${emisor.prefijo}_${factura.numero_factura}.pdf`
     );
 
     const doc = new PDFDocument({
@@ -195,7 +195,7 @@ export const descargarFacturaPDF = async (req, res) => {
     });
     doc.pipe(res);
 
-    dibujarFacturaEstiloSiigo(doc, {
+    dibujarFacturaFacturamym(doc, {
       factura,
       venta,
       cliente,

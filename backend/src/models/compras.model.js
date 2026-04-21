@@ -6,6 +6,7 @@ import { aplicarDeltaStockProducto } from './productos.model.js';
  * hasta el día calendario fecha_compra + días (inclusive). Sin valor en BD → sin tope.
  */
 export const compraPuedeAnularPorPlazoEntrega = (compra) => {
+  if (compra?.estado && compra.estado !== 'registrada') return false;
   const raw = compra?.proveedor_tiempo_entrega_dias;
   if (raw == null || raw === '') return true;
   const dias = Number(raw);
@@ -146,13 +147,25 @@ export const obtenerCompraPorId = async (id) => {
   compra.puede_anular_por_plazo_entrega = compraPuedeAnularPorPlazoEntrega(compra);
 
   const [detalleRows] = await pool.query(
-    `SELECT d.*, pr.nombre_producto
+    `SELECT d.*, pr.nombre_producto, pr.estado AS producto_estado
      FROM detalle_compra_producto d
      JOIN productos pr ON d.id_producto = pr.id_producto
      WHERE d.id_compra = ?
      ORDER BY d.id_detalle_compra_producto`,
     [id]
   );
+
+  const tieneProductosStandby = detalleRows.some(
+    (r) => String(r.producto_estado || '').toLowerCase() === 'standby'
+  );
+  compra.tiene_productos_standby = tieneProductosStandby;
+  compra.compra_autorizada_inventario =
+    compra.estado === 'registrada' && !tieneProductosStandby;
+
+  compra.puede_anular =
+    compra.estado === 'registrada' &&
+    compra.puede_anular_por_plazo_entrega &&
+    tieneProductosStandby;
 
   compra.detalle = detalleRows;
   return compra;
@@ -177,6 +190,22 @@ export const anularCompraEnTransaccion = async (connection, id_compra, motivoAnu
   }
   if (cRows[0].estado !== 'registrada') {
     throw new Error('Solo se pueden anular compras en estado «registrada»');
+  }
+
+  const [estadosProd] = await connection.query(
+    `SELECT pr.estado
+     FROM detalle_compra_producto d
+     JOIN productos pr ON d.id_producto = pr.id_producto
+     WHERE d.id_compra = ?`,
+    [idNum]
+  );
+  const tieneStandby = estadosProd.some(
+    (r) => String(r.estado || '').toLowerCase() === 'standby'
+  );
+  if (!tieneStandby) {
+    throw new Error(
+      'La compra ya está autorizada: todos los productos están en inventario activo (no en standby).'
+    );
   }
 
   const [detalles] = await connection.query(
@@ -208,4 +237,24 @@ export const anularCompraEnTransaccion = async (connection, id_compra, motivoAnu
     `UPDATE compras SET estado = 'anulada', motivo_anulacion = ? WHERE id_compra = ?`,
     [motivo || null, idNum]
   );
+};
+
+/** Marca la compra como recibida/autorizada; deja de poder anularse. */
+export const marcarCompraRecibida = async (id_compra) => {
+  const idNum = parseInt(id_compra, 10);
+  if (!Number.isFinite(idNum)) {
+    throw new Error('ID de compra inválido');
+  }
+  const [r] = await pool.query(
+    `UPDATE compras SET estado = 'recibida' WHERE id_compra = ? AND estado = 'registrada'`,
+    [idNum]
+  );
+  if (r.affectedRows === 0) {
+    const [c] = await pool.query(`SELECT estado FROM compras WHERE id_compra = ?`, [idNum]);
+    if (!c.length) throw new Error('Compra no encontrada');
+    throw new Error(
+      'Solo se pueden marcar como recibidas las compras en estado «registrada»'
+    );
+  }
+  return obtenerCompraPorId(idNum);
 };

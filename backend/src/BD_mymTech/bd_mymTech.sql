@@ -240,7 +240,7 @@ CREATE TABLE compras (
     id_proveedor INT NOT NULL,
     fecha_compra DATETIME DEFAULT CURRENT_TIMESTAMP,
     total_compra DECIMAL(12,2) DEFAULT 0,
-    estado ENUM('registrada','anulada') DEFAULT 'registrada',
+    estado ENUM('registrada','recibida','anulada') DEFAULT 'registrada' COMMENT 'recibida = mercancía recibida/autorizada; no anulable',
     motivo_anulacion TEXT NULL COMMENT 'Motivo u observación al anular la compra (auditoría)',
     CONSTRAINT chk_compras_total_nonneg CHECK (total_compra >= 0),
     CONSTRAINT fk_compras_proveedor FOREIGN KEY (id_proveedor) REFERENCES proveedores(id_proveedor)
@@ -600,3 +600,10 @@ SELECT
 FROM roles r
 WHERE r.nombre_rol = 'Administrador'
 LIMIT 1;
+
+/*
+  Migración manual si la BD ya existía sin estado «recibida» (ejecutar una sola vez):
+  ALTER TABLE compras
+    MODIFY COLUMN estado ENUM('registrada','recibida','anulada') NOT NULL DEFAULT 'registrada'
+    COMMENT 'recibida = mercancía recibida/autorizada; no anulable';
+*/

@@ -123,6 +123,24 @@ export function formatearCOP(n) {
   });
 }
 
+/** Precio de lista unitario antes del descuento (misma lógica que el detalle de venta en el panel). */
+export function precioListaUnitarioLineaVenta(precioUnitCobrado, descuentoPct) {
+  const pu = Number(precioUnitCobrado) || 0;
+  const d = Math.min(100, Math.max(0, Number(descuentoPct) || 0));
+  if (d <= 0 || d >= 100) return Math.round(pu * 100) / 100;
+  return Math.round((pu / (1 - d / 100)) * 100) / 100;
+}
+
+/** Valor monetario del descuento en la línea: (lista × cant) − subtotal */
+export function valorDescuentoLinea(item) {
+  const cant = Number(item.cantidad) || 0;
+  const sub = Number(item.subtotal) || 0;
+  const listaU = precioListaUnitarioLineaVenta(item.precio_unitario, item.descuento_pct);
+  const bruto = Math.round(listaU * cant * 100) / 100;
+  const raw = Math.round((bruto - sub) * 100) / 100;
+  return Math.max(0, raw);
+}
+
 export function calcularTotalesFactura(venta) {
   const detalle = venta.detalle || [];
   const sumaLineas = detalle.reduce(
@@ -199,7 +217,7 @@ function dibujarCelda(doc, x, y, w, h, texto, opts = {}) {
   doc.restore();
 }
 
-export function dibujarFacturaEstiloSiigo(doc, {
+export function dibujarFacturaFacturamym(doc, {
   factura,
   venta,
   cliente,
@@ -397,50 +415,115 @@ export function dibujarFacturaEstiloSiigo(doc, {
 
   y = Math.max(yGrid, yF) + 12;
 
-  /* ——— Tabla detalle ——— */
-  const cols = [0.12, 0.38, 0.08, 0.08, 0.17, 0.17];
-  const headers = ['Código', 'Descripción', 'Unid', 'Cant', 'V. Unit', 'Valor Total'];
-  const rowH = 20;
+  /* ——— Tabla detalle (unidad, cantidades, lista, dto, unitario cobrado, total) ——— */
+  const cols = [0.09, 0.26, 0.06, 0.06, 0.11, 0.07, 0.11, 0.12, 0.12];
+  const headers = [
+    'Código',
+    'Descripción',
+    'Und.',
+    'Cant.',
+    'V. lista',
+    '% Dto.',
+    'V. unit.',
+    'Dto. $',
+    'Total'
+  ];
+  const padCelda = 4;
+  const headerH = 22;
+
   let x0 = m;
-  let cwSum = 0;
-  doc.font('Helvetica-Bold').fontSize(8);
+  doc.font('Helvetica-Bold').fontSize(7);
   for (let i = 0; i < cols.length; i++) {
     const w = innerW * cols[i];
-    dibujarCelda(doc, x0, y, w, rowH, headers[i], {
+    dibujarCelda(doc, x0, y, w, headerH, headers[i], {
       bold: true,
-      size: 8,
+      size: 7,
       fill: '#e5e7eb',
-      align: i >= 3 ? 'right' : 'left',
+      align: i >= 2 ? 'right' : 'left',
       valign: 'middle'
     });
     x0 += w;
-    cwSum += w;
   }
-  y += rowH;
+  y += headerH;
 
-  doc.font('Helvetica').fontSize(8);
+  doc.font('Helvetica').fontSize(7);
+  let totalDescuentosPesos = 0;
+
   for (const item of venta.detalle || []) {
     const codigo = String(item.id_producto || '').padStart(6, '0');
     const desc = item.nombre_producto || '—';
-    const unid = item.unidad_medida || '';
+    const unid = item.unidad_medida || 'und';
     const cant = String(item.cantidad ?? '');
-    const vu = formatearCOP(item.precio_unitario);
-    const vt = formatearCOP(item.subtotal);
-    const celdas = [codigo, desc, unid, cant, vu, vt];
+    const dtoPct = Number(item.descuento_pct) || 0;
+    const listaU = precioListaUnitarioLineaVenta(item.precio_unitario, item.descuento_pct);
+    const vuNum = Number(item.precio_unitario) || 0;
+    const dtoPesos = valorDescuentoLinea(item);
+    if (dtoPct > 0 && dtoPesos > 0) totalDescuentosPesos += dtoPesos;
+
+    const strLista = formatearCOP(listaU);
+    const strDtoPct = dtoPct > 0 ? `${dtoPct.toFixed(2).replace(/\.?0+$/, '')}%` : '—';
+    const strVu = formatearCOP(vuNum);
+    const strDtoPesos = dtoPct > 0 ? formatearCOP(dtoPesos) : '—';
+    const strVt = formatearCOP(item.subtotal);
+
+    const wDesc = innerW * cols[1];
+    doc.font('Helvetica').fontSize(7);
+    const hTextoDesc = doc.heightOfString(desc, { width: wDesc - padCelda * 2 });
+    const rowH = Math.min(Math.max(20, hTextoDesc + padCelda * 2), 72);
+
+    const celdas = [
+      codigo,
+      desc,
+      unid,
+      cant,
+      strLista,
+      strDtoPct,
+      strVu,
+      strDtoPesos,
+      strVt
+    ];
+
     x0 = m;
     for (let i = 0; i < cols.length; i++) {
       const w = innerW * cols[i];
-      dibujarCelda(doc, x0, y, w, rowH, celdas[i], {
-        size: 8,
-        align: i >= 3 ? 'right' : 'left',
-        valign: 'middle'
-      });
+      const texto = celdas[i];
+      const align = i >= 2 ? 'right' : 'left';
+      const valign = i === 1 ? 'top' : 'middle';
+      const opts = { size: 7, align, valign };
+      if (i === 1) {
+        doc.save();
+        doc.strokeColor('#bfbfbf').lineWidth(0.5).rect(x0, y, w, rowH).stroke();
+        doc.fillColor('#000000');
+        doc.font('Helvetica').fontSize(7);
+        const ty = y + padCelda;
+        doc.text(texto || '', x0 + padCelda, ty, {
+          width: w - padCelda * 2,
+          height: Math.max(8, rowH - padCelda * 2),
+          align: 'left',
+          lineGap: 1,
+          ellipsis: true
+        });
+        doc.restore();
+      } else {
+        dibujarCelda(doc, x0, y, w, rowH, texto, opts);
+      }
       x0 += w;
     }
     y += rowH;
   }
 
   y += 8;
+
+  if (totalDescuentosPesos > 0.005) {
+    doc.font('Helvetica').fontSize(8).fillColor('#333');
+    doc.text(
+      `Total descuentos aplicados: $ ${formatearCOP(totalDescuentosPesos)}`,
+      m,
+      y,
+      { width: innerW }
+    );
+    y += 14;
+  }
 
   /* ——— Totales derecha ——— */
   const tw = 200;

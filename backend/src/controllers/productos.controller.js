@@ -64,6 +64,7 @@ export const listarProductos = async (req, res) => {
 
     const {
       estado,
+      catalogo_tienda,
       id_categoria,
       id_marca,
       buscar,
@@ -73,7 +74,15 @@ export const listarProductos = async (req, res) => {
     } = req.query;
 
     const filtros = {};
-    if (estado) filtros.estado = estado;
+    const esCatalogoTienda =
+      catalogo_tienda === '1' ||
+      catalogo_tienda === 'true' ||
+      String(catalogo_tienda || '').toLowerCase() === 'si';
+    if (esCatalogoTienda) {
+      filtros.catalogo_tienda = true;
+    } else if (estado) {
+      filtros.estado = estado;
+    }
     if (excluir_inactivos_sin_stock !== undefined) {
       filtros.excluir_inactivos_sin_stock = excluir_inactivos_sin_stock;
     }
@@ -110,6 +119,7 @@ export const listarProductosPaginados = async (req, res) => {
       page = 1,
       limit = 5,
       estado,
+      catalogo_tienda,
       id_categoria,
       id_marca,
       buscar,
@@ -120,11 +130,20 @@ export const listarProductosPaginados = async (req, res) => {
 
     const offset = (page - 1) * limit;
 
+    const esCatalogoTienda =
+      catalogo_tienda === '1' ||
+      catalogo_tienda === 'true' ||
+      String(catalogo_tienda || '').toLowerCase() === 'si';
+
     const filtros = {
-      estado,
       id_categoria,
       id_marca
     };
+    if (esCatalogoTienda) {
+      filtros.catalogo_tienda = true;
+    } else if (estado) {
+      filtros.estado = estado;
+    }
     if (excluir_inactivos_sin_stock !== undefined) {
       filtros.excluir_inactivos_sin_stock = excluir_inactivos_sin_stock;
     }
@@ -460,9 +479,33 @@ const MAX_FILAS_IMPORT = 500;
 /** Precio simbólico si la fila no trae precio ni costo+margen; completar en edición. */
 const PRECIO_PLACEHOLDER_IMPORT = 1;
 
+function filasImportDesdeBody(req) {
+  const raw = req.body?.filas;
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try {
+      const p = JSON.parse(raw);
+      return Array.isArray(p) ? p : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function imagenRutaPorIndiceImport(req, indice) {
+  const files = req.files;
+  if (!files || !Array.isArray(files)) return null;
+  const f = files.find((x) => x.fieldname === `imagen_${indice}`);
+  if (!f?.filename) return null;
+  return `/uploads/productos/${f.filename}`;
+}
+
 export const importarProductosPlantilla = async (req, res) => {
   try {
-    const { filas, nombre_archivo } = req.body;
+    const filas = filasImportDesdeBody(req);
+    const nombre_archivo =
+      req.body?.nombre_archivo != null ? req.body.nombre_archivo : undefined;
     if (!Array.isArray(filas) || filas.length === 0) {
       return res.status(400).json({
         mensaje: 'Envíe un arreglo "filas" con al menos un producto'
@@ -600,12 +643,32 @@ export const importarProductosPlantilla = async (req, res) => {
         const descRaw = String(row.descripcion ?? '').trim();
         const descripcion = descRaw === '' ? null : descRaw;
 
+        const imagenSubida = imagenRutaPorIndiceImport(req, i);
+        if (!imagenSubida) {
+          const nomImg = String(row.nombre_imagen ?? '').trim();
+          if (nomImg) {
+            advertencias.push(
+              `Columna nombre_imagen="${nomImg}" pero no se recibió archivo (cargue el ZIP con la importación o revise el nombre del archivo).`
+            );
+          }
+        }
+
         const [ins] = await pool.query(
           `INSERT INTO productos
            (id_categoria, id_marca, nombre_producto, descripcion, imagen,
             precio_producto_venta, costo, stock_actual, stock_minimo, estado)
-           VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, 'activo')`,
-          [id_categoria, id_marca, nombre, descripcion, precio, costo, stock, stock_min]
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'activo')`,
+          [
+            id_categoria,
+            id_marca,
+            nombre,
+            descripcion,
+            imagenSubida,
+            precio,
+            costo,
+            stock,
+            stock_min
+          ]
         );
         const insertId = ins.insertId;
         await sincronizarEstadoProductoSegunStock(insertId);

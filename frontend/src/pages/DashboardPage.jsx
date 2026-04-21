@@ -813,7 +813,7 @@ function DashboardResumenFinanciero({
           </dl>
           <p className="mt-3 text-[11px] font-medium text-slate-500">Desglose por estado</p>
           <div className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-slate-100 bg-slate-50/80">
-            <table className="w-full text-left text-xs">
+            <table className="mym-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200/80 text-slate-900 text-sm">
                   <th className="px-2 py-1.5 font-bold">Estado</th>

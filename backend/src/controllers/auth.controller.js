@@ -235,6 +235,42 @@ export const iniciarSesion = async (req, res) => {
   }
 };
 
+/** Comprueba que la contraseña enviada coincide con la del usuario de la sesión (bloqueo de pantalla). */
+export const verificarContrasenaSesion = async (req, res) => {
+  try {
+    const { contraseña } = req.body;
+    if (contraseña == null || String(contraseña).trim() === '') {
+      return res.status(400).json({
+        mensaje: 'Indique su contraseña'
+      });
+    }
+
+    const usuario = await Usuario.findByPk(req.usuario.id_usuario, {
+      attributes: ['id_usuario', 'contraseña']
+    });
+
+    if (!usuario) {
+      return res.status(404).json({
+        mensaje: 'Usuario no encontrado'
+      });
+    }
+
+    const ok = await usuario.validarContraseña(contraseña);
+    if (!ok) {
+      return res.status(401).json({
+        mensaje: 'Contraseña incorrecta'
+      });
+    }
+
+    res.json({ ok: true, mensaje: 'Contraseña verificada' });
+  } catch (error) {
+    res.status(500).json({
+      mensaje: 'Error al verificar la contraseña',
+      error: error.message
+    });
+  }
+};
+
 // VERIFICAR TOKEN (para validar si el token es válido)
 export const verificarToken = async (req, res) => {
   try {

@@ -218,22 +218,42 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-brand-light flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center h-14 w-14 rounded-xl bg-brand-yellow text-brand-dark font-bold text-xl mb-3">
-            M
-          </div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            MYM <span className="text-brand-yellow">Tecnología</span>
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Inicie sesión para acceder al sistema
-          </p>
-        </div>
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-10 sm:py-12 overflow-x-hidden">
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-100 via-brand-light to-amber-50/60 bg-[radial-gradient(ellipse_120%_80%_at_50%_-20%,rgba(247,197,43,0.14),transparent_50%)]"
+        aria-hidden
+      />
+      <div className="pointer-events-none absolute -top-28 right-[10%] h-[22rem] w-[22rem] rounded-full bg-brand-yellow/[0.12] blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-slate-900/[0.04] blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[min(90vw,520px)] w-[min(90vw,520px)] rounded-full border border-brand-yellow/10 opacity-60" aria-hidden />
 
-        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="relative w-full max-w-[420px] z-[1]">
+        <div className="rounded-3xl bg-white/95 backdrop-blur-sm shadow-[0_25px_50px_-12px_rgba(15,23,42,0.18),0_0_0_1px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80 overflow-hidden">
+          <div className="relative bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 px-6 pt-9 pb-8 text-center">
+            <div
+              className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-brand-yellow to-transparent opacity-90"
+              aria-hidden
+            />
+            <div className="mx-auto mb-4 flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-2xl bg-white/95 p-2 shadow-lg shadow-black/20 ring-2 ring-brand-yellow/35">
+              <img
+                src="/logo-mym-tecnologia.png"
+                alt="M&M Tecnología"
+                width={72}
+                height={72}
+                className="h-14 w-14 object-contain"
+              />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[1.65rem]">
+              MYM <span className="text-brand-yellow">Tecnología</span>
+            </h1>
+            
+          </div>
+
+          <div className="px-6 sm:px-8 pb-8 pt-7 bg-gradient-to-b from-white to-slate-50/90">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400 mb-5 text-center">
+              INICIO DE SESION
+            </p>
+            <form onSubmit={handleSubmit} className="space-y-5">
             <CampoTextoConValidacion
               id="correo"
               label="Correo electrónico"
@@ -256,11 +276,7 @@ export function LoginPage() {
               labelClassName="block text-xs font-medium text-slate-600 mb-1.5"
               wrapperClassName="relative"
               inputClassName="w-full rounded-lg pl-3 pr-12 py-2.5 text-sm focus:outline-none focus:ring-2"
-              hint={
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Mantén pulsado el ícono del ojo para ver la contraseña; al soltar se oculta.
-                </p>
-              }
+              
             />
 
             {mensajeTrasRecuperacion && (
@@ -278,23 +294,28 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-brand-yellow text-brand-dark py-2.5 text-sm font-semibold shadow-sm hover:bg-yellow-400 transition disabled:opacity-60"
+              className="group relative w-full overflow-hidden rounded-xl bg-brand-yellow py-3 text-sm font-bold text-brand-dark shadow-md shadow-brand-yellow/25 transition-all hover:bg-[#f5c429] hover:shadow-lg hover:shadow-brand-yellow/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-55 disabled:shadow-none"
             >
-              {submitting ? 'Ingresando…' : 'Iniciar sesión'}
+              <span className="relative z-[1]">{submitting ? 'Ingresando…' : 'Iniciar sesión'}</span>
+              <span
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/5 to-transparent opacity-0 transition-opacity group-hover:opacity-100"
+                aria-hidden
+              />
             </button>
-            <p className="text-center text-sm">
+            <p className="text-center text-sm pt-1">
               <button
                 type="button"
                 onClick={abrirModalRecuperacion}
-                className="text-brand-dark font-medium hover:underline"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-dark transition-colors underline-offset-4 decoration-brand-yellow/50 hover:decoration-brand-yellow hover:underline"
               >
-                Olvidé mi contraseña
+                ¿Olvidó su contraseña?
               </button>
             </p>
           </form>
+          </div>
         </div>
 
-        <p className="text-center text-xs text-slate-500 mt-6">
+        <p className="text-center text-xs text-slate-500/90 mt-8 px-2 tracking-wide">
           © {new Date().getFullYear()} MYM Tecnología
         </p>
       </div>
