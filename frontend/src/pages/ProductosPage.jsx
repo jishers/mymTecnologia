@@ -515,15 +515,8 @@ export function ProductosPage() {
   return (
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-        <h1 className="text-2xl md:text-3xl font-semibold text-slate-900">
-          Gestión de Productos{' '}
-          {filtroEstado === 'activo'
-            ? 'Activos'
-            : filtroEstado === 'sin_stock'
-              ? 'Sin stock'
-              : filtroEstado === 'standby'
-                ? 'Standby'
-                : 'Inactivos'}
+        <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold leading-normal pb-3 bg-gradient-to-r from-slate-900 via-brand-yellow to-slate-900 bg-[length:30%_100%] bg-clip-text text-transparent animate-shine">
+          Productos
         </h1>
         <div className="flex flex-wrap gap-2">
           <button

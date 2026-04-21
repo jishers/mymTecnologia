@@ -154,7 +154,7 @@ export function FacturasPage() {
 
   return (
     <div>
-      <h1 className="text-2xl md:text-3xl font-semibold text-slate-900 mb-2">
+      <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold leading-normal pb-3 bg-gradient-to-r from-slate-900 via-brand-yellow to-slate-900 bg-[length:30%_100%] bg-clip-text text-transparent animate-shine">
         Facturas
       </h1>
       <p className="text-sm text-slate-600 mb-4 max-w-3xl">

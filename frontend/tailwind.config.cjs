@@ -9,6 +9,15 @@ module.exports = {
           dark: '#121212',
           light: '#F4F5F7'
         }
+      },
+      keyframes: {
+        shine: {
+          '0%': { backgroundPosition: '-30% 0' },
+          '100%': { backgroundPosition: '130% 0' },
+        }
+      },
+      animation: {
+        shine: 'shine 4s linear infinite',
       }
     }
   },

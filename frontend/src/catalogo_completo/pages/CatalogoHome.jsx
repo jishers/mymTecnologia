@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CatalogoProductoCard } from '../components/CatalogoProductoCard.jsx';
+import { DestacadosCarousel } from '../components/DestacadosCarousel.jsx';
 import {
   fetchCategoriasActivas,
   fetchMarcasActivas,
@@ -21,6 +22,16 @@ export function CatalogoHome() {
   const [idMarca, setIdMarca] = useState('');
   const [precioMin, setPrecioMin] = useState('');
   const [precioMax, setPrecioMax] = useState('');
+  const [mostrarFiltros, setMostrarFiltros] = useState(false);
+
+  const limpiarFiltros = () => {
+    setBuscar('');
+    setBuscarDebounced('');
+    setIdCategoria('');
+    setIdMarca('');
+    setPrecioMin('');
+    setPrecioMax('');
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setBuscarDebounced(buscar.trim()), 380);
@@ -89,16 +100,21 @@ export function CatalogoHome() {
     precioMax === '' &&
     destacados.length > 0;
 
-  const restoCatalogo = useMemo(() => {
-    if (!mostrarDestacados) return productos;
-    const ids = new Set(destacados.map((d) => d.id_producto));
-    return productos.filter((p) => !ids.has(p.id_producto));
-  }, [productos, destacados, mostrarDestacados]);
+    const restoCatalogo = useMemo(() => {
+      const productosConStock = productos.filter(
+        (p) => Number(p.stock_actual) > 0
+      );
+    
+      if (!mostrarDestacados) return productosConStock;
+    
+      const ids = new Set(destacados.map((d) => d.id_producto));
+      return productosConStock.filter((p) => !ids.has(p.id_producto));
+    }, [productos, destacados, mostrarDestacados]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="rounded-2xl bg-gradient-to-br from-brand-dark to-slate-900 text-white px-6 py-10 sm:px-10 mb-10 shadow-lg text-center">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+        <h1 className="text-2xl md:text-3xl lg:text-4xl font-semibold tracking-tight bg-gradient-to-r from-white via-brand-yellow to-white bg-[length:30%_100%] bg-clip-text text-transparent animate-shine">
           Tecnología para tu día a día
         </h1>
         <p className="mt-2 text-slate-300 text-sm sm:text-base max-w-2xl mx-auto">
@@ -111,70 +127,104 @@ export function CatalogoHome() {
         <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-4">
           Buscar y filtrar
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-slate-600 mb-1">Buscar</label>
-            <input
-              type="search"
-              value={buscar}
-              onChange={(e) => setBuscar(e.target.value)}
-              placeholder="Nombre o palabra clave…"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/60"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Categoría</label>
-            <select
-              value={idCategoria}
-              onChange={(e) => setIdCategoria(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/60 bg-white"
-            >
-              <option value="">Todas</option>
-              {categorias.map((c) => (
-                <option key={c.id_categoria} value={c.id_categoria}>
-                  {c.nombre_categoria}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Marca</label>
-            <select
-              value={idMarca}
-              onChange={(e) => setIdMarca(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/60 bg-white"
-            >
-              <option value="">Todas</option>
-              {marcas.map((m) => (
-                <option key={m.id_marca} value={m.id_marca}>
-                  {m.nombre_marca}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Precio mín. (COP)</label>
-            <input
-              type="number"
-              min="0"
-              value={precioMin}
-              onChange={(e) => setPrecioMin(e.target.value)}
-              placeholder="0"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/60"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Precio máx. (COP)</label>
-            <input
-              type="number"
-              min="0"
-              value={precioMax}
-              onChange={(e) => setPrecioMax(e.target.value)}
-              placeholder="Sin tope"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/60"
-            />
-          </div>
-        </div>
+        
+        <div className="flex flex-col gap-4">
+
+  {/* 🔍 Buscador + botón */}
+  <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+    
+    <div className="flex-1">
+      <label className="block text-xs font-medium text-slate-600 mb-1">Buscar</label>
+      <input
+        type="search"
+        value={buscar}
+        onChange={(e) => setBuscar(e.target.value)}
+        placeholder="Nombre o palabra clave…"
+        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/60"
+      />
+    </div>
+
+    <button
+      onClick={() => setMostrarFiltros(!mostrarFiltros)}
+      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
+    >
+      {mostrarFiltros ? 'Ocultar filtros' : 'Más filtros'}
+    </button>
+
+  </div>
+
+  {/* 🔽 Filtros avanzados */}
+  {mostrarFiltros && (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+      <div>
+        <label className="block text-xs font-medium text-slate-600 mb-1">Categoría</label>
+        <select
+          value={idCategoria}
+          onChange={(e) => setIdCategoria(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
+          <option value="">Todas</option>
+          {categorias.map((c) => (
+            <option key={c.id_categoria} value={c.id_categoria}>
+              {c.nombre_categoria}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-slate-600 mb-1">Marca</label>
+        <select
+          value={idMarca}
+          onChange={(e) => setIdMarca(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
+          <option value="">Todas</option>
+          {marcas.map((m) => (
+            <option key={m.id_marca} value={m.id_marca}>
+              {m.nombre_marca}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-slate-600 mb-1">Precio mín.</label>
+        <input
+          type="number"
+          value={precioMin}
+          onChange={(e) => setPrecioMin(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-slate-600 mb-1">Precio máx.</label>
+        <input
+          type="number"
+          value={precioMax}
+          onChange={(e) => setPrecioMax(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  {/* todos tus inputs */}
+</div>
+
+{/* ✅ AQUÍ */}
+<div className="mt-4 flex justify-end">
+  <button
+    onClick={limpiarFiltros}
+    className="px-4 py-2 rounded-lg bg-brand-yellow text-black text-sm font-semibold hover:opacity-90 transition shadow"
+  >
+    Limpiar filtros
+  </button>
+</div>
+    </div>
+  )}
+
+</div>
       </div>
 
       {error && (
@@ -191,17 +241,13 @@ export function CatalogoHome() {
         <>
           {mostrarDestacados && (
             <section className="mb-12">
-              <h2 className="text-xl font-semibold text-slate-900 mb-4">Destacados</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-                {destacados.map((p) => (
-                  <CatalogoProductoCard key={`dest-${p.id_producto}`} producto={p} />
-                ))}
-              </div>
+              <h2 className="text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-wide bg-gradient-to-r from-slate-900 via-brand-yellow to-slate-900 bg-[length:200%_100%] bg-clip-text text-transparent animate-shine mb-4 mx-auto text-center">Destacados</h2>
+              <DestacadosCarousel productos={destacados} />
             </section>
           )}
 
           <section>
-            <h2 className="text-xl font-semibold text-slate-900 mb-4">
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-wide bg-gradient-to-r from-slate-900 via-brand-yellow to-slate-900 bg-[length:200%_100%] bg-clip-text text-transparent animate-shine mb-4 mx-auto text-center">
               {mostrarDestacados ? 'Todo el catálogo' : 'Resultados'}
             </h2>
             {restoCatalogo.length === 0 && !mostrarDestacados ? (
