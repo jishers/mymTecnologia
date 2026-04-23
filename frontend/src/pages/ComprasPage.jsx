@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
 import { formatCOP } from '../utils/currency.js';
+import { MoneyAligned } from '../components/MoneyAligned.jsx';
 import { NuevoProductoModal } from '../components/NuevoProductoModal.jsx';
 import { SelectMarcaConBusqueda } from '../components/SelectMarcaConBusqueda.jsx';
 import { SelectCategoriaConBusqueda } from '../components/SelectCategoriaConBusqueda.jsx';
@@ -771,7 +772,7 @@ export function ComprasPage() {
                     {c.nombre_proveedor || '—'}
                   </td>
                   <td className="px-3 py-2 text-right font-medium">
-                    {formatCOP(c.total_compra)}
+                    <MoneyAligned value={c.total_compra} />
                   </td>
                   <td className="px-3 py-2">
                     <span
@@ -1129,7 +1130,7 @@ export function ComprasPage() {
                           />
                         </td>
                         <td className="px-2 py-2 text-right font-medium text-slate-800 whitespace-nowrap">
-                          {formatCOP(totalPagadoLinea(linea))}
+                          <MoneyAligned value={totalPagadoLinea(linea)} />
                         </td>
                         <td className="px-2 py-2">
                           {lineas.length > 1 && (
@@ -1401,22 +1402,22 @@ export function ComprasPage() {
                             <td className="px-2 py-2 text-right">{d.cantidad}</td>
                             <td className="px-2 py-2 text-right whitespace-nowrap">
                               {lista != null
-                                ? formatCOP(lista)
+                                ? <MoneyAligned value={lista} />
                                 : pu > 0
-                                  ? formatCOP(pu)
+                                  ? <MoneyAligned value={pu} />
                                   : '—'}
                             </td>
                             <td className="px-2 py-2 text-right">
                               {desc > 0 ? `${desc}%` : '—'}
                             </td>
                             <td className="px-2 py-2 text-right font-medium whitespace-nowrap">
-                              {formatCOP(baseL)}
+                              <MoneyAligned value={baseL} />
                             </td>
                             <td className="px-2 py-2 text-right whitespace-nowrap">
-                              {formatCOP(ivaL)}
+                              <MoneyAligned value={ivaL} />
                             </td>
                             <td className="px-2 py-2 text-right font-semibold whitespace-nowrap">
-                              {formatCOP(totL)}
+                              <MoneyAligned value={totL} />
                             </td>
                             <td className="px-2 py-2">
                               <span

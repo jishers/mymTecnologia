@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
 import { MYM_PAGE_SIZE } from '../constants/paginacion.js';
 import { formatCOP } from '../utils/currency.js';
+import { MoneyAligned } from '../components/MoneyAligned.jsx';
 
 function nombreCliente(f) {
   const n = [f.nombre_cliente, f.apellido_cliente].filter(Boolean).join(' ');
@@ -383,7 +384,7 @@ export function FacturasPage() {
                     #{f.id_venta}
                   </td>
                   <td className="px-3 py-2 text-right font-medium tabular-nums">
-                    {formatCOP(f.total)}
+                    <MoneyAligned value={f.total} />
                   </td>
                   <td className="px-3 py-2">
                     <span

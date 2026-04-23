@@ -7,6 +7,7 @@ import { NuevaCategoriaRapidaModal } from '../components/NuevaCategoriaRapidaMod
 import { NuevaMarcaRapidaModal } from '../components/NuevaMarcaRapidaModal.jsx';
 import { ImportarProductosModal } from '../components/ImportarProductosModal.jsx';
 import { NuevoProductoModal } from '../components/NuevoProductoModal.jsx';
+import { MoneyAligned } from '../components/MoneyAligned.jsx';
 import { formatCOP } from '../utils/currency.js';
 import { clasesCeldaStock, nivelVisualStock } from '../utils/stockVisual.js';
 import {
@@ -58,6 +59,7 @@ export function ProductosPage() {
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [imageModal, setImageModal] = useState(null);
@@ -296,6 +298,7 @@ export function ProductosPage() {
 
   const handleEdit = (producto, fromBulkQueue = false) => {
     if (!fromBulkQueue) bulkEditQueueRef.current = [];
+    setModalError('');
     setEditing(producto);
     const pv =
       producto.precio_producto_venta != null
@@ -343,6 +346,7 @@ export function ProductosPage() {
 
   const openModal = () => {
     bulkEditQueueRef.current = [];
+    setModalError('');
     setEditing(null);
     setForm(initialForm);
     setShowModal(true);
@@ -350,6 +354,7 @@ export function ProductosPage() {
 
   const closeProductoModal = () => {
     bulkEditQueueRef.current = [];
+    setModalError('');
     setShowModal(false);
   };
 
@@ -429,7 +434,7 @@ export function ProductosPage() {
     e.preventDefault();
     try {
       setLoading(true);
-      setError('');
+      setModalError('');
 
       if (!esNombreProductoValido(form.nombre_producto)) {
         throw new Error(
@@ -502,7 +507,7 @@ export function ProductosPage() {
       setEditing(null);
       await cargarProductos();
     } catch (e) {
-      setError(e.message);
+      setModalError(e.message || 'Error al guardar el producto');
     } finally {
       setLoading(false);
     }
@@ -831,7 +836,7 @@ export function ProductosPage() {
               <th className="min-w-[6rem] max-w-[8rem]">Descripción</th>
               <th className="min-w-[5rem]">Cat.</th>
               <th className="min-w-[4rem]">Marca</th>
-              <th className="whitespace-nowrap">Precio</th>
+              <th className="min-w-[5.5rem] whitespace-nowrap">Precio</th>
               <th className="whitespace-nowrap">Stk</th>
               <th className="whitespace-nowrap">Mín</th>
               <th className="min-w-[4.5rem]">Estado</th>
@@ -907,7 +912,7 @@ export function ProductosPage() {
                   <td className="min-w-0 max-w-[8rem] text-slate-700 align-middle py-1.5">
                     {(() => {
                       const v = vistaPreviaDescripcion(p.descripcion);
-                      if (v.corto === '—') {
+                      if (v.corto === '——') {
                         return <span className="text-slate-400 text-xs">—</span>;
                       }
                       if (!v.tieneMas) {
@@ -956,8 +961,8 @@ export function ProductosPage() {
                   >
                     <span className="block truncate">{p.nombre_marca || '—'}</span>
                   </td>
-                  <td className="whitespace-nowrap tabular-nums text-slate-900">
-                    {formatCOP(p.precio_producto_venta)}
+                  <td className="min-w-[5.5rem] whitespace-nowrap tabular-nums text-slate-900">
+                    <MoneyAligned value={p.precio_producto_venta} />
                   </td>
                   <td className="align-middle whitespace-nowrap">
                     <span
@@ -1128,6 +1133,11 @@ export function ProductosPage() {
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-3 space-y-3 text-sm">
+              {modalError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {modalError}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">

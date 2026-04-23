@@ -13,6 +13,7 @@ import {
   downloadXlsxReport
 } from '../utils/exportReportFormats.js';
 import { formatCOP } from '../utils/currency.js';
+import { MoneyAligned } from '../components/MoneyAligned.jsx';
 
 const LIMIT_PAGE = 150;
 const MAX_PAGES = 80;
@@ -890,12 +891,12 @@ export function ReportesPage() {
                             <tr key={`${pr.id_producto}-${pv.id_proveedor}`}>
                               <td className="px-2 py-1.5">{pv.nombre_proveedor ?? `#${pv.id_proveedor}`}</td>
                               <td className="px-2 py-1.5 text-right tabular-nums">
-                                {formatCOP(pv.precio_promedio_unitario)}
+                                <MoneyAligned value={pv.precio_promedio_unitario} />
                               </td>
                               <td className="px-2 py-1.5 text-right tabular-nums">{pv.descuento_promedio_pct}%</td>
                               <td className="px-2 py-1.5 text-right tabular-nums">{pv.cantidad_comprada}</td>
                               <td className="px-2 py-1.5 text-right tabular-nums">
-                                {formatCOP(pv.subtotal)}
+                                <MoneyAligned value={pv.subtotal} />
                               </td>
                               <td className="px-2 py-1.5 text-center">
                                 {pv.es_mejor_precio ? (
@@ -951,7 +952,9 @@ export function ReportesPage() {
                       <td className="px-2 py-2 text-right tabular-nums text-slate-700">
                         {p.promedio_descuento_pct}%
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{formatCOP(p.total_comprado)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        <MoneyAligned value={p.total_comprado} />
+                      </td>
                       <td className="px-2 py-2 text-right tabular-nums text-slate-700">
                         {p.productos_distintos}
                       </td>
@@ -987,7 +990,7 @@ export function ReportesPage() {
                             <tr key={`${pr.id_producto}-${pv.id_proveedor}`}>
                               <td className="px-2 py-1.5">{pv.nombre_proveedor ?? `#${pv.id_proveedor}`}</td>
                               <td className="px-2 py-1.5 text-right tabular-nums">
-                                {formatCOP(pv.precio_promedio_unitario)}
+                                <MoneyAligned value={pv.precio_promedio_unitario} />
                               </td>
                               <td className="px-2 py-1.5 text-right tabular-nums">{pv.descuento_promedio_pct}%</td>
                               <td className="px-2 py-1.5 text-right tabular-nums">{pv.cantidad_comprada}</td>

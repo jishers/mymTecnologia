@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 
 import { formatCOP } from '../utils/currency.js';
+import { MoneyAligned } from '../components/MoneyAligned.jsx';
 import { clasesCeldaStock } from '../utils/stockVisual.js';
 import {
   KPI_DONUT_CONTAINER_STYLE,
@@ -836,7 +837,7 @@ function DashboardResumenFinanciero({
                         {row.count}
                       </td>
                       <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-slate-900">
-                        {formatCOP(row.totalCOP)}
+                        <MoneyAligned value={row.totalCOP} />
                       </td>
                     </tr>
                   ))
@@ -1743,7 +1744,7 @@ export function DashboardPage() {
                       </td>
                       <td className="px-3 py-2">{nombreClienteVenta(v)}</td>
                       <td className="px-3 py-2 text-right font-medium">
-                        {formatCOP(v.total)}
+                        <MoneyAligned value={v.total} />
                       </td>
                       <td className="px-3 py-2">{v.estado || '—'}</td>
                     </tr>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getStoredToken, useAuth } from '../context/AuthContext.jsx';
 import { formatCOP } from '../utils/currency.js';
+import { MoneyAligned } from '../components/MoneyAligned.jsx';
 import {
   esCorreoConDominioValido,
   esDocumentoPorTipo,
@@ -1265,7 +1266,7 @@ export function VentasPage() {
                     : '—'}
                 </td>
                 <td className="font-semibold text-slate-900 tabular-nums">
-                  {formatCOP(venta.total ?? venta.total_venta)}
+                  <MoneyAligned value={venta.total ?? venta.total_venta} />
                 </td>
                 <td className="text-slate-600 capitalize">
                   {venta.metodo_pago}
@@ -1522,16 +1523,16 @@ export function VentasPage() {
                                 {linea.cantidad}
                               </td>
                               <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
-                                {formatCOP(listaEst)}
+                                <MoneyAligned value={listaEst} />
                               </td>
                               <td className="px-2 py-2 text-right tabular-nums">
                                 {dto > 0 ? `${redondearPrecioVenta(dto)}%` : '—'}
                               </td>
                               <td className="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap">
-                                {formatCOP(pu)}
+                                <MoneyAligned value={pu} />
                               </td>
                               <td className="px-2 py-2 text-right font-semibold tabular-nums whitespace-nowrap">
-                                {formatCOP(sub)}
+                                <MoneyAligned value={sub} />
                               </td>
                               <td className="px-2 py-2 text-right text-xs text-slate-700 tabular-nums">
                                 {gd != null && gd > 0 ? `${Math.floor(gd)} d` : '—'}

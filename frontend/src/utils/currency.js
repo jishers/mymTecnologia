@@ -7,3 +7,11 @@ export const formatCOP = (value) => {
   }).format(number);
 };
 
+export const formatCOPNumber = (value) => {
+  const number = Number(value) || 0;
+  return new Intl.NumberFormat('es-CO', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0
+  }).format(number);
+};
+
