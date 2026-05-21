@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
-import { buildCsv, downloadCsvFile } from './exportCsv.js';
+import { buildCsv, downloadCsvFile, escapeCsvCell } from './exportCsv.js';
 
 export function formatReportCell(value) {
   if (value == null || value === '') return '';
@@ -32,6 +32,17 @@ function matrixForExport(headers, keys, rows) {
   return { headers, body };
 }
 
+function buildMetaRows(meta) {
+  if (!meta) return [];
+  const rows = [];
+  if (meta.companyName) rows.push([`Empresa: ${meta.companyName}`]);
+  if (meta.reportTitle) rows.push([`Reporte: ${meta.reportTitle}`]);
+  if (meta.period) rows.push([`Período: ${meta.period}`]);
+  if (meta.generatedOn) rows.push([`Generado: ${meta.generatedOn}`]);
+  if (rows.length > 0) rows.push([]);
+  return rows;
+}
+
 /** Descarga en respuesta a un clic explícito (evita bloqueo tras async). */
 export function downloadBlobAsFile(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -45,9 +56,9 @@ export function downloadBlobAsFile(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-export function buildXlsxReportBlob(headers, keys, rows) {
+export function buildXlsxReportBlob(headers, keys, rows, meta) {
   const { body } = matrixForExport(headers, keys, rows);
-  const aoa = [headers, ...body];
+  const aoa = [...buildMetaRows(meta), headers, ...body];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Reporte');
@@ -57,33 +68,48 @@ export function buildXlsxReportBlob(headers, keys, rows) {
   });
 }
 
-export function downloadXlsxReport(filename, headers, keys, rows) {
-  const blob = buildXlsxReportBlob(headers, keys, rows);
+export function downloadXlsxReport(filename, headers, keys, rows, meta) {
+  const blob = buildXlsxReportBlob(headers, keys, rows, meta);
   const name = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
   downloadBlobAsFile(blob, name);
 }
 
-function buildPdfDocument(title, headers, keys, rows) {
+function buildPdfDocument(title, headers, keys, rows, meta) {
   const { body } = matrixForExport(headers, keys, rows);
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4'
   });
-  doc.setFontSize(13);
   doc.setTextColor(15, 23, 42);
-  doc.text(String(title || 'Reporte'), 14, 14);
+
+  let cursorY = 14;
+  if (meta?.companyName) {
+    doc.setFontSize(14);
+    doc.text(String(meta.companyName), 14, cursorY);
+    cursorY += 6;
+  }
+
+  doc.setFontSize(12);
+  doc.text(String(meta?.reportTitle || title || 'Reporte'), 14, cursorY);
+  cursorY += 6;
+
   doc.setFontSize(8);
   doc.setTextColor(71, 85, 105);
-  const meta = `Generado: ${new Date().toLocaleString('es-CO')}`;
-  doc.text(meta, 14, 19);
+  if (meta?.period) {
+    doc.text(`Período: ${meta.period}`, 14, cursorY);
+    cursorY += 4;
+  }
+  const generatedOn = meta?.generatedOn || new Date().toLocaleString('es-CO');
+  doc.text(`Generado: ${generatedOn}`, 14, cursorY);
+  cursorY += 5;
 
   const tableBody = body.map((line) =>
     line.map((cell) => (cell === '' || cell == null ? '—' : String(cell)))
   );
 
   autoTable(doc, {
-    startY: 23,
+    startY: cursorY + 4,
     head: [headers],
     body: tableBody,
     styles: {
@@ -106,12 +132,12 @@ function buildPdfDocument(title, headers, keys, rows) {
   return doc;
 }
 
-export function buildPdfReportBlob(title, headers, keys, rows) {
-  return buildPdfDocument(title, headers, keys, rows).output('blob');
+export function buildPdfReportBlob(title, headers, keys, rows, meta) {
+  return buildPdfDocument(title, headers, keys, rows, meta).output('blob');
 }
 
-export function downloadPdfReport(filename, title, headers, keys, rows) {
-  const doc = buildPdfDocument(title, headers, keys, rows);
+export function downloadPdfReport(filename, title, headers, keys, rows, meta) {
+  const doc = buildPdfDocument(title, headers, keys, rows, meta);
   const name = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
   doc.save(name);
 }
@@ -129,27 +155,41 @@ function formatRowsForCsv(keys, rows) {
   });
 }
 
-export function downloadCsvReport(filename, headers, keys, rows) {
+export function downloadCsvReport(filename, headers, keys, rows, meta) {
   const formatted = formatRowsForCsv(keys, rows);
-  const csv = buildCsv(headers, keys, formatted);
+  const csv = buildCsvReportCsv(headers, keys, formatted, meta);
   const name = filename.endsWith('.csv') ? filename : `${filename}.csv`;
   downloadCsvFile(name, csv);
 }
 
-export function buildCsvReportBlob(headers, keys, rows) {
+export function buildCsvReportBlob(headers, keys, rows, meta) {
   const formatted = formatRowsForCsv(keys, rows);
-  const csv = buildCsv(headers, keys, formatted);
+  const csv = buildCsvReportCsv(headers, keys, formatted, meta);
   const bom = '\uFEFF';
   return new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
 }
 
-function buildMultiSheetWorkbook(sheets) {
+function buildCsvReportCsv(headers, columnKeys, rows, meta) {
+  const lines = [];
+  if (meta?.companyName) lines.push([`Empresa: ${meta.companyName}`]);
+  if (meta?.reportTitle) lines.push([`Reporte: ${meta.reportTitle}`]);
+  if (meta?.period) lines.push([`Período: ${meta.period}`]);
+  if (meta?.generatedOn) lines.push([`Generado: ${meta.generatedOn}`]);
+  if (lines.length > 0) lines.push([]);
+  lines.push(headers);
+  for (const row of rows) {
+    lines.push(columnKeys.map((k) => row[k]));
+  }
+  return lines.map((cells) => cells.map(escapeCsvCell).join(',')).join('\r\n');
+}
+
+function buildMultiSheetWorkbook(sheets, meta) {
   const wb = XLSX.utils.book_new();
   const used = new Set();
   for (let i = 0; i < sheets.length; i++) {
     const s = sheets[i];
     const { body } = matrixForExport(s.headers, s.keys, s.rows);
-    const aoa = [s.headers, ...body];
+    const aoa = [...buildMetaRows(meta), s.headers, ...body];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     let sheetName = String(s.sheetName || `Hoja${i + 1}`)
       .trim()
@@ -169,32 +209,47 @@ function buildMultiSheetWorkbook(sheets) {
   return wb;
 }
 
-export function buildXlsxMultiSheetBlob(sheets) {
-  const wb = buildMultiSheetWorkbook(sheets);
+export function buildXlsxMultiSheetBlob(sheets, meta) {
+  const wb = buildMultiSheetWorkbook(sheets, meta);
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   return new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
 }
 
-export function downloadXlsxMultiSheetReport(filename, sheets) {
-  const wb = buildMultiSheetWorkbook(sheets);
+export function downloadXlsxMultiSheetReport(filename, sheets, meta) {
+  const wb = buildMultiSheetWorkbook(sheets, meta);
   const name = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
   XLSX.writeFile(wb, name);
 }
 
-function buildPdfConsolidatedDocument(mainTitle, sections) {
+function buildPdfConsolidatedDocument(mainTitle, sections, meta) {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4'
   });
-  doc.setFontSize(13);
   doc.setTextColor(15, 23, 42);
-  doc.text(String(mainTitle || 'Reporte'), 14, 14);
+
+  let cursorY = 14;
+  if (meta?.companyName) {
+    doc.setFontSize(14);
+    doc.text(String(meta.companyName), 14, cursorY);
+    cursorY += 6;
+  }
+
+  doc.setFontSize(12);
+  doc.text(String(meta?.reportTitle || mainTitle || 'Reporte'), 14, cursorY);
+  cursorY += 6;
+
   doc.setFontSize(8);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Generado: ${new Date().toLocaleString('es-CO')}`, 14, 20);
+  if (meta?.period) {
+    doc.text(`Período: ${meta.period}`, 14, cursorY);
+    cursorY += 4;
+  }
+  const generatedOn = meta?.generatedOn || new Date().toLocaleString('es-CO');
+  doc.text(`Generado: ${generatedOn}`, 14, cursorY);
 
   const tableOpts = {
     styles: {
@@ -214,7 +269,7 @@ function buildPdfConsolidatedDocument(mainTitle, sections) {
     tableWidth: 'auto'
   };
 
-  let startY = 26;
+  let startY = cursorY + 6;
   for (const sec of sections) {
     if (startY > 175) {
       doc.addPage();
@@ -245,18 +300,23 @@ function buildPdfConsolidatedDocument(mainTitle, sections) {
   return doc;
 }
 
-export function buildPdfConsolidatedBlob(mainTitle, sections) {
-  return buildPdfConsolidatedDocument(mainTitle, sections).output('blob');
+export function buildPdfConsolidatedBlob(mainTitle, sections, meta) {
+  return buildPdfConsolidatedDocument(mainTitle, sections, meta).output('blob');
 }
 
-export function downloadPdfConsolidatedReport(filename, mainTitle, sections) {
-  const doc = buildPdfConsolidatedDocument(mainTitle, sections);
+export function downloadPdfConsolidatedReport(filename, mainTitle, sections, meta) {
+  const doc = buildPdfConsolidatedDocument(mainTitle, sections, meta);
   const name = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
   doc.save(name);
 }
 
-export function buildCsvConsolidatedBlob(sections) {
+export function buildCsvConsolidatedBlob(sections, meta) {
   const parts = [];
+  if (meta?.companyName) parts.push(`Empresa: ${meta.companyName}`);
+  if (meta?.reportTitle) parts.push(`Reporte: ${meta.reportTitle}`);
+  if (meta?.period) parts.push(`Período: ${meta.period}`);
+  if (meta?.generatedOn) parts.push(`Generado: ${meta.generatedOn}`);
+  if (parts.length > 0) parts.push('');
   for (const sec of sections) {
     parts.push(`=== ${sec.title} ===`);
     const formatted = formatRowsForCsv(sec.keys, sec.rows);
@@ -268,8 +328,8 @@ export function buildCsvConsolidatedBlob(sections) {
   return new Blob([bom + csv], { type: 'text/csv;charset=utf-8;' });
 }
 
-export function downloadCsvConsolidatedReport(filename, sections) {
-  const blob = buildCsvConsolidatedBlob(sections);
+export function downloadCsvConsolidatedReport(filename, sections, meta) {
+  const blob = buildCsvConsolidatedBlob(sections, meta);
   const name = filename.endsWith('.csv') ? filename : `${filename}.csv`;
   downloadBlobAsFile(blob, name);
 }

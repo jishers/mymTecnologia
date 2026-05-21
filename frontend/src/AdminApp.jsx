@@ -6,6 +6,7 @@ import { STORAGE_CARRITO_PARA_VENTA } from './constants/ventaDesdeCatalogo.js';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { BloqueoPantallaFlotante } from './components/BloqueoPantallaFlotante.jsx';
+import { MymBrandLogo } from './components/MymBrandLogo.jsx';
 
 /* Carga diferida: evita pedir módulos de otras rutas al abrir el Dashboard y reduce errores raros de HMR */
 const ProductosPage = lazy(() =>
@@ -287,10 +288,13 @@ export function AdminApp() {
               aria-modal="true"
               aria-labelledby="mobile-nav-title"
             >
-              <div className="flex items-center justify-between border-b border-slate-700 px-4 py-3 shrink-0">
-                <span id="mobile-nav-title" className="text-sm font-semibold">
-                  Navegación
-                </span>
+              <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3 shrink-0">
+                <div className="flex items-center gap-3">
+                  <MymBrandLogo variant="compact" />
+                  <span id="mobile-nav-title" className="text-sm font-semibold text-white">
+                    Navegación
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { esNombreCategoriaValido } from '../utils/validacionesColombia.js';
 
 function headersAuthJson() {
@@ -87,13 +88,12 @@ export function NuevaCategoriaRapidaModal({ open, onClose, onCreada }) {
         aria-modal="true"
         aria-labelledby="nueva-cat-rapida-titulo"
       >
-        <div className="mym-dialog-header">
-          <div>
-            <h2 id="nueva-cat-rapida-titulo" className="mym-dialog-title">
-              Nueva categoría
-            </h2>
-            <p className="mym-dialog-subtitle">Quedará disponible para productos de inmediato.</p>
-          </div>
+        <div className="mym-dialog-header flex items-start justify-between gap-3">
+          <MymModalHeaderTitle
+            title="Nueva categoría"
+            subtitle="Quedará disponible para productos de inmediato."
+            titleId="nueva-cat-rapida-titulo"
+          />
           <button
             type="button"
             onClick={onClose}

@@ -65,7 +65,7 @@ export function CatalogoCartProvider({ children }) {
       return { ok: false, mensaje: 'Producto sin stock disponible' };
     }
     const q = Math.max(1, Math.floor(Number(cantidad) || 1));
-    const agregarCant = Math.min(q, stock);
+    let mensaje = null;
 
     setItems((prev) => {
       const idx = prev.findIndex((x) => x.id_producto === producto.id_producto);
@@ -76,16 +76,26 @@ export function CatalogoCartProvider({ children }) {
         stock_actual: stock,
         imagen: producto.imagen || null
       };
+
       if (idx === -1) {
-        return [...prev, { ...base, cantidad: agregarCant }];
+        if (q > stock) {
+          mensaje = `Solo hay ${stock} unidad${stock === 1 ? '' : 'es'} disponibles en stock`;
+        }
+        return [...prev, { ...base, cantidad: Math.min(q, stock) }];
       }
+
       const actual = prev[idx];
-      const nuevaCant = Math.min(stock, (Number(actual.cantidad) || 0) + agregarCant);
+      const totalDeseado = (Number(actual.cantidad) || 0) + q;
+      const nuevaCant = Math.min(stock, totalDeseado);
+      if (totalDeseado > stock) {
+        mensaje = `Solo hay ${stock} unidad${stock === 1 ? '' : 'es'} disponibles en stock`;
+      }
       const next = [...prev];
       next[idx] = { ...actual, ...base, cantidad: nuevaCant };
       return next;
     });
-    return { ok: true };
+
+    return mensaje ? { ok: false, mensaje } : { ok: true };
   }, []);
 
   const actualizarCantidad = useCallback((idProducto, cantidad) => {

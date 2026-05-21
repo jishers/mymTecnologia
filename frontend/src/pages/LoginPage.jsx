@@ -7,6 +7,7 @@ import {
 } from '../utils/politicaContraseña.js';
 import { CampoContraseñaConVisibilidad } from '../components/CampoContraseñaConVisibilidad.jsx';
 import { CampoTextoConValidacion } from '../components/CampoTextoConValidacion.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import {
   estadoCodigo6Digitos,
   estadoContraseñaPolitica,
@@ -334,9 +335,21 @@ export function LoginPage() {
             aria-labelledby="recuperacion-titulo"
             className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto"
           >
-            <h2 id="recuperacion-titulo" className="text-lg font-semibold text-slate-900">
-              Recuperar contraseña
-            </h2>
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title="Recuperar contraseña"
+                subtitle="Escriba el correo registrado para iniciar la recuperación."
+                titleId="recuperacion-titulo"
+              />
+              <button
+                type="button"
+                onClick={cerrarModalRecuperacion}
+                className="btn-modal-close-x"
+                aria-label="Cerrar recuperación"
+              >
+                ×
+              </button>
+            </div>
 
             {pasoRecuperacion === 1 && (
               <>

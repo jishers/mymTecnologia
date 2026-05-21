@@ -264,6 +264,42 @@ export async function ensureDetalleCompraPrecioListaDescuentoColumns() {
   }
 }
 
+export async function ensureDetalleCompraRecepcionColumns() {
+  const [recibida] = await sequelize.query(`
+    SELECT COUNT(*) AS cnt
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'detalle_compra_producto'
+      AND COLUMN_NAME = 'cantidad_recibida'
+  `);
+  if (Number(recibida[0]?.cnt ?? recibida[0]?.CNT ?? 0) === 0) {
+    await sequelize.query(`
+      ALTER TABLE detalle_compra_producto
+      ADD COLUMN cantidad_recibida INT NULL
+        COMMENT 'Cantidad realmente recibida; si es NULL se usa la cantidad pedida original'
+        AFTER cantidad
+    `);
+    console.log('[BD] Columna detalle_compra_producto.cantidad_recibida añadida.');
+  }
+
+  const [obs] = await sequelize.query(`
+    SELECT COUNT(*) AS cnt
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'detalle_compra_producto'
+      AND COLUMN_NAME = 'observacion_recibida'
+  `);
+  if (Number(obs[0]?.cnt ?? obs[0]?.CNT ?? 0) === 0) {
+    await sequelize.query(`
+      ALTER TABLE detalle_compra_producto
+      ADD COLUMN observacion_recibida TEXT NULL
+        COMMENT 'Observación en la recepción / diferencias de cantidad'
+        AFTER descuento_pct
+    `);
+    console.log('[BD] Columna detalle_compra_producto.observacion_recibida añadida.');
+  }
+}
+
 export async function ensureDetalleVentaDescuentoPctColumn() {
   const [rows] = await sequelize.query(`
     SELECT COUNT(*) AS cnt
@@ -920,6 +956,7 @@ export async function ensureDatabaseSchema() {
     await ensurePendientesAltaUsuarioTable();
     await ensureDropCodigoProductoColumn();
     await ensureDetalleCompraPrecioListaDescuentoColumns();
+    await ensureDetalleCompraRecepcionColumns();
     await ensureDetalleVentaDescuentoPctColumn();
     await ensureDetalleVentaGarantiaDiasColumn();
     await ensureGarantiasCasosTable();

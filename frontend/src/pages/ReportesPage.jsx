@@ -13,6 +13,7 @@ import {
   downloadXlsxReport
 } from '../utils/exportReportFormats.js';
 import { formatCOP } from '../utils/currency.js';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { MoneyAligned } from '../components/MoneyAligned.jsx';
 
 const LIMIT_PAGE = 150;
@@ -274,7 +275,7 @@ function formatoFechaHora(iso) {
 
 function periodoDesdeMeta(meta, tablaAfectada) {
   if (meta.fecha_desde && meta.fecha_hasta) {
-    const rango = `${meta.fecha_desde} → ${meta.fecha_hasta}`;
+    const rango = `${meta.fecha_desde} al ${meta.fecha_hasta}`;
     if (tablaAfectada === 'consolidado' || meta.tipo_reporte === 'consolidado') {
       return `${rango} · inventario actual`;
     }
@@ -284,6 +285,18 @@ function periodoDesdeMeta(meta, tablaAfectada) {
     return 'Instantáneo (sin rango)';
   }
   return '—';
+}
+
+function crearMetaReporte(title, period) {
+  return {
+    companyName: 'MYM Tecnología',
+    reportTitle: title,
+    period,
+    generatedOn: new Date().toLocaleString('es-CO', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    })
+  };
 }
 
 export function ReportesPage() {
@@ -475,16 +488,19 @@ export function ReportesPage() {
     const sufijoProd =
       evalData?.id_producto != null ? `_producto${evalData.id_producto}` : '';
     const baseNombre = `evaluacion_proveedores_${evalDesde}_${evalHasta}${sufijoProd}_${stamp}`;
-    const tituloPdf = evalData?.nombre_producto_filtro
-      ? `MYM Tecnología — Evaluación de proveedores · ${evalData.nombre_producto_filtro} (${evalDesde} → ${evalHasta})`
-      : `MYM Tecnología — Evaluación de proveedores (${evalDesde} → ${evalHasta})`;
+    const reportTitle = evalData?.nombre_producto_filtro
+      ? `Evaluación de proveedores · ${evalData.nombre_producto_filtro}`
+      : 'Evaluación de proveedores';
+    const periodo = `${evalDesde} al ${evalHasta}`;
+    const meta = crearMetaReporte(reportTitle, periodo);
+    const tituloPdf = `MYM Tecnología — ${reportTitle} (${periodo})`;
 
     if (evalFormatoExport === 'xlsx') {
-      downloadXlsxReport(`${baseNombre}.xlsx`, headers, keys, rows);
+      downloadXlsxReport(`${baseNombre}.xlsx`, headers, keys, rows, meta);
     } else if (evalFormatoExport === 'pdf') {
-      downloadPdfReport(`${baseNombre}.pdf`, tituloPdf, headers, keys, rows);
+      downloadPdfReport(`${baseNombre}.pdf`, tituloPdf, headers, keys, rows, meta);
     } else {
-      downloadCsvReport(`${baseNombre}.csv`, headers, keys, rows);
+      downloadCsvReport(`${baseNombre}.csv`, headers, keys, rows, meta);
     }
   }, [evalData, evalFormatoExport, evalDesde, evalHasta]);
 
@@ -522,16 +538,19 @@ export function ReportesPage() {
           };
         });
         const nombreArchivo = `reporte_consolidado_${stamp}.${ext}`;
+        const periodText = `${desde} al ${hasta} · inventario actual`;
+        const meta = crearMetaReporte('Todos los reportes', periodText);
         let blob;
         if (formatoSalida === 'xlsx') {
-          blob = buildXlsxMultiSheetBlob(sections);
+          blob = buildXlsxMultiSheetBlob(sections, meta);
         } else if (formatoSalida === 'pdf') {
           blob = buildPdfConsolidatedBlob(
-            `MYM Tecnología — Todos los reportes (${desde} → ${hasta}; inventario actual)`,
-            sections
+            `MYM Tecnología — Todos los reportes (${desde} al ${hasta}; inventario actual)`,
+            sections,
+            meta
           );
         } else {
-          blob = buildCsvConsolidatedBlob(sections);
+          blob = buildCsvConsolidatedBlob(sections, meta);
         }
         const totalFilas = payloads.reduce((sum, p) => sum + p.rows.length, 0);
         try {
@@ -574,19 +593,23 @@ export function ReportesPage() {
       const { headers, keys, rows, slug } = p;
       const baseNombre = `reporte_${slug}_${stamp}`;
       const nombreArchivo = `${baseNombre}.${ext}`;
+      const periodText = usaFechas ? `${desde} al ${hasta}` : 'Instantáneo';
+      const reportTitle = `${metaTipo?.label ?? tipo}`;
+      const meta = crearMetaReporte(reportTitle, periodText);
 
       let blob;
       if (formatoSalida === 'xlsx') {
-        blob = buildXlsxReportBlob(headers, keys, rows);
+        blob = buildXlsxReportBlob(headers, keys, rows, meta);
       } else if (formatoSalida === 'pdf') {
         blob = buildPdfReportBlob(
-          `MYM Tecnología — ${metaTipo?.label ?? tipo}`,
+          `MYM Tecnología — ${reportTitle}`,
           headers,
           keys,
-          rows
+          rows,
+          meta
         );
       } else {
-        blob = buildCsvReportBlob(headers, keys, rows);
+        blob = buildCsvReportBlob(headers, keys, rows, meta);
       }
 
       try {
@@ -1179,10 +1202,11 @@ export function ReportesPage() {
             aria-labelledby="reportes-modal-titulo"
             className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[min(90vh,640px)] overflow-y-auto"
           >
-            <div className="flex items-start justify-between gap-3">
-              <h2 id="reportes-modal-titulo" className="text-lg font-semibold text-slate-900">
-                Generar reporte
-              </h2>
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title="Generar reporte"
+                titleId="reportes-modal-titulo"
+              />
               <button
                 type="button"
                 onClick={() => {

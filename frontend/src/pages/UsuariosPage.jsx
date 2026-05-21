@@ -11,6 +11,7 @@ import {
 } from '../utils/politicaContraseña.js';
 import { CampoContraseñaConVisibilidad } from '../components/CampoContraseñaConVisibilidad.jsx';
 import { CampoTextoConValidacion } from '../components/CampoTextoConValidacion.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import {
   estadoCodigo6Digitos,
   estadoContraseñaPolitica,
@@ -1255,10 +1256,11 @@ export function UsuariosPage() {
             aria-labelledby="panel-roles-titulo"
             className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
-            <div className="flex items-start justify-between gap-3">
-              <h2 id="panel-roles-titulo" className="text-lg font-semibold text-slate-900">
-                Roles y módulos del menú
-              </h2>
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title="Roles y módulos del menú"
+                titleId="panel-roles-titulo"
+              />
               <button
                 type="button"
                 onClick={() => setPanelRolesOpen(false)}
@@ -1326,9 +1328,19 @@ export function UsuariosPage() {
             aria-labelledby="modal-usuario-titulo"
             className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
-            <h2 id="modal-usuario-titulo" className="text-lg font-semibold text-slate-900">
-              {editingUserId ? 'Editar usuario' : 'Nuevo usuario'}
-            </h2>
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title={editingUserId ? 'Editar usuario' : 'Nuevo usuario'}
+                titleId="modal-usuario-titulo"
+              />
+              <button
+                type="button"
+                onClick={cerrarModalUsuario}
+                className="btn-modal-dismiss text-sm"
+              >
+                Cerrar
+              </button>
+            </div>
             {error && modalUsuarioOpen && (
               <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
                 {error}
@@ -1599,9 +1611,19 @@ export function UsuariosPage() {
             aria-labelledby="modal-rol-titulo"
             className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
-            <h2 id="modal-rol-titulo" className="text-lg font-semibold text-slate-900">
-              {rolEditandoId ? 'Editar rol' : 'Nuevo rol'}
-            </h2>
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title={rolEditandoId ? 'Editar rol' : 'Nuevo rol'}
+                titleId="modal-rol-titulo"
+              />
+              <button
+                type="button"
+                onClick={() => setModalRolOpen(false)}
+                className="btn-modal-dismiss text-sm"
+              >
+                Cerrar
+              </button>
+            </div>
             {!rolEditandoId && (
               <p className="mt-1 text-sm text-slate-500">
                 Revise los roles ya registrados y complete el formulario inferior para añadir otro. Tras
@@ -1774,10 +1796,21 @@ export function UsuariosPage() {
             aria-labelledby="clave-temp-titulo"
             className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200"
           >
-            <h2 id="clave-temp-titulo" className="text-lg font-semibold text-slate-900">
-              Contraseña temporal
-            </h2>
-            {modalClaveTemporal.detalle && (
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title="Contraseña temporal"
+                subtitle={modalClaveTemporal.detalle}
+                titleId="clave-temp-titulo"
+              />
+              <button
+                type="button"
+                onClick={() => setModalClaveTemporal({ open: false, clave: '', detalle: '' })}
+                className="btn-modal-dismiss text-sm"
+              >
+                Cerrar
+              </button>
+            </div>
+            {!modalClaveTemporal.detalle && (
               <p className="mt-2 text-sm text-slate-600">{modalClaveTemporal.detalle}</p>
             )}
             <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">

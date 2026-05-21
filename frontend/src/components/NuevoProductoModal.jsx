@@ -4,6 +4,7 @@ import { SelectMarcaConBusqueda } from './SelectMarcaConBusqueda.jsx';
 import { SelectCategoriaConBusqueda } from './SelectCategoriaConBusqueda.jsx';
 import { NuevaCategoriaRapidaModal } from './NuevaCategoriaRapidaModal.jsx';
 import { NuevaMarcaRapidaModal } from './NuevaMarcaRapidaModal.jsx';
+import { MymModalHeaderTitle } from './MymBrandLogo.jsx';
 import { formatCOP } from '../utils/currency.js';
 import {
   esNombreProductoValido,
@@ -270,21 +271,19 @@ export function NuevoProductoModal({
           className="mym-surface-modal my-auto flex w-full max-w-lg max-h-[min(100dvh-2rem,56rem)] flex-col overflow-hidden"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="producto-modal-titulo"
           onMouseDown={(e) => e.stopPropagation()}
         >
         <div className="mym-dialog-header flex shrink-0 items-center justify-between">
-          <div className="min-w-0 pr-2">
-            <h2 className="mym-dialog-title">
-              {esEdicion ? title || 'Completar ficha del producto' : title}
-            </h2>
-            <p className="mym-dialog-subtitle">
-              {esEdicion && String(form.estado) === 'standby'
-                ? 'Complete datos y active el producto para venderlo desde el catálogo.'
-                : esEdicion
-                  ? 'Ajuste precios, stock y datos del catálogo.'
-                  : 'Alta rápida con precio y existencias.'}
-            </p>
-          </div>
+          <MymModalHeaderTitle
+            title={esEdicion ? title || 'Completar ficha del producto' : title}
+            subtitle={esEdicion && String(form.estado) === 'standby'
+              ? 'Complete datos y active el producto para venderlo desde el catálogo.'
+              : esEdicion
+                ? 'Ajuste precios, stock y datos del catálogo.'
+                : 'Alta rápida con precio y existencias.'}
+            titleId="producto-modal-titulo"
+          />
           <button
             type="button"
             onClick={onClose}

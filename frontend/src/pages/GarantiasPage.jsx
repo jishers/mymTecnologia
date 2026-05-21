@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { MYM_PAGE_SIZE } from '../constants/paginacion.js';
 
 function authHeaders() {
@@ -60,6 +61,7 @@ export function GarantiasPage() {
   const [buscarInput, setBuscarInput] = useState('');
   const [buscarDebounced, setBuscarDebounced] = useState('');
   const [proveedores, setProveedores] = useState([]);
+  const [detalleCaso, setDetalleCaso] = useState(null);
   /** Panel de filtros avanzados: oculto por defecto; se abre con «Filtrar». */
   const [mostrarPanelFiltros, setMostrarPanelFiltros] = useState(false);
   const [proveedoresCargados, setProveedoresCargados] = useState(false);
@@ -380,7 +382,19 @@ export function GarantiasPage() {
                       : '—';
                   const { fecha: fReg, hora: hReg } = partesFechaRegistro(row.fecha_registro);
                   return (
-                    <tr key={row.id_garantia_caso}>
+                    <tr
+                      key={row.id_garantia_caso}
+                      role="button"
+                      tabIndex={0}
+                      className="cursor-pointer transition-colors duration-150 hover:bg-slate-50"
+                      onClick={() => setDetalleCaso(row)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setDetalleCaso(row);
+                        }
+                      }}
+                    >
                       <td className="whitespace-nowrap px-1.5 py-2 tabular-nums text-slate-700 sm:px-2">
                         {row.id_garantia_caso}
                       </td>
@@ -478,6 +492,129 @@ export function GarantiasPage() {
           </div>
         )}
       </div>
+
+      {detalleCaso && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="garantia-detalle-titulo"
+          onClick={() => setDetalleCaso(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mym-dialog-header flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <MymModalHeaderTitle
+                title="Detalle del caso de garantía"
+                subtitle={`Caso #${detalleCaso.id_garantia_caso} · Venta #${detalleCaso.id_venta}`}
+                titleId="garantia-detalle-titulo"
+              />
+              <button
+                type="button"
+                onClick={() => setDetalleCaso(null)}
+                className="btn-modal-close-x"
+                aria-label="Cerrar detalle"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+              <div className="grid gap-4 text-sm text-slate-700 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Registro</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {detalleCaso.fecha_registro
+                      ? new Date(detalleCaso.fecha_registro).toLocaleString('es-CO', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })
+                      : '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Tipo</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {etiquetaTipoInforme(detalleCaso.tipo_informe)}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Cliente</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {[detalleCaso.nombre_cliente, detalleCaso.apellido_cliente].filter(Boolean).join(' ') || '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Usuario</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {detalleCaso.nombre_usuario_registro ?? '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Producto</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {detalleCaso.nombre_producto ?? '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Cantidad</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {detalleCaso.cantidad ?? '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Proveedor trazado</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {detalleCaso.nombre_proveedor_trazado ?? '—'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Reemplazo</p>
+                  <p className="mt-1 text-sm text-slate-900">
+                    {detalleCaso.id_producto_reemplazo != null
+                      ? `${detalleCaso.nombre_producto_reemplazo ?? `#${detalleCaso.id_producto_reemplazo}`} × ${detalleCaso.cantidad_reemplazo ?? '1'}`
+                      : 'No aplica'}
+                  </p>
+                </div>
+
+                <div className="lg:col-span-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Observación</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-900">
+                    {detalleCaso.observacion || '—'}
+                  </p>
+                </div>
+
+                {(detalleCaso.fecha_venta || detalleCaso.estado_venta) && (
+                  <div className="lg:col-span-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs text-slate-500 uppercase tracking-wide">Venta</p>
+                    <p className="mt-1 text-sm text-slate-900">
+                      <span className="font-medium">#{detalleCaso.id_venta}</span>
+                      {detalleCaso.estado_venta ? ` · ${String(detalleCaso.estado_venta).toUpperCase()}` : ''}
+                    </p>
+                    {detalleCaso.fecha_venta ? (
+                      <p className="mt-1 text-sm text-slate-700">
+                        {new Date(detalleCaso.fecha_venta).toLocaleString('es-CO')}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

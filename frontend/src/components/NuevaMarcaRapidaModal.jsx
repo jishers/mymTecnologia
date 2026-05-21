@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { esNombreMarcaValido } from '../utils/validacionesColombia.js';
 
 function headersAuthJson() {
@@ -82,13 +83,12 @@ export function NuevaMarcaRapidaModal({ open, onClose, onCreada }) {
         aria-modal="true"
         aria-labelledby="nueva-marca-rapida-titulo"
       >
-        <div className="mym-dialog-header">
-          <div>
-            <h2 id="nueva-marca-rapida-titulo" className="mym-dialog-title">
-              Nueva marca
-            </h2>
-            <p className="mym-dialog-subtitle">Se guardará y podrá elegirla al instante.</p>
-          </div>
+        <div className="mym-dialog-header flex items-start justify-between gap-3">
+          <MymModalHeaderTitle
+            title="Nueva marca"
+            subtitle="Se guardará y podrá elegirla al instante."
+            titleId="nueva-marca-rapida-titulo"
+          />
           <button
             type="button"
             onClick={onClose}

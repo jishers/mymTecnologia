@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { getStoredToken, useAuth } from '../context/AuthContext.jsx';
 import { formatCOP } from '../utils/currency.js';
 import { MoneyAligned } from '../components/MoneyAligned.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import {
   esCorreoConDominioValido,
   esDocumentoPorTipo,
@@ -1416,13 +1417,11 @@ export function VentasPage() {
             aria-modal="true"
             aria-labelledby="venta-detalle-titulo"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sticky top-0 bg-white z-10">
-              <h2
-                id="venta-detalle-titulo"
-                className="text-base font-semibold text-slate-900"
-              >
-                Detalle de la venta #{detalleVenta.id_venta}
-              </h2>
+            <div className="mym-dialog-header flex items-center justify-between border-b border-slate-200 px-4 py-3 sticky top-0 bg-white z-10">
+              <MymModalHeaderTitle
+                title={`Detalle de la venta #${detalleVenta.id_venta}`}
+                titleId="venta-detalle-titulo"
+              />
               <button
                 type="button"
                 onClick={() => setDetalleVenta(null)}
@@ -1481,13 +1480,13 @@ export function VentasPage() {
                           <th className="text-left px-2 py-2">Producto</th>
                           <th className="text-right px-2 py-2 whitespace-nowrap">Cant.</th>
                           <th className="text-right px-2 py-2 whitespace-nowrap">
-                            Lista ref. (sin dto.)*
+                            Precio Prod. (sin dto.)
                           </th>
                           <th className="text-right px-2 py-2 whitespace-nowrap">Dto. %</th>
                           <th className="text-right px-2 py-2 whitespace-nowrap">
-                            Precio unit. cobrado
+                            Precio unit.
                           </th>
-                          <th className="text-right px-2 py-2 whitespace-nowrap">Subtotal línea</th>
+                          <th className="text-right px-2 py-2 whitespace-nowrap">Subtotal Prod.</th>
                           <th className="text-right px-2 py-2 whitespace-nowrap">Garantía</th>
                           <th className="text-right px-2 py-2 whitespace-nowrap">Reclamo</th>
                         </tr>
@@ -1563,14 +1562,9 @@ export function VentasPage() {
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 text-xs text-slate-500 border-t border-slate-100 pt-3">
-                    <p className="max-w-xl leading-relaxed">
-                      * <strong>Lista ref.</strong> es el precio unitario antes del descuento,{' '}
-                      <strong>estimado</strong> a partir del precio cobrado y el % de descuento guardado
-                      en la venta (misma lógica con la que se registró la operación).
-                    </p>
                     <div className="text-right shrink-0 text-sm text-slate-800">
                       <p>
-                        Suma líneas:{' '}
+                        Total Venta:{' '}
                         <strong className="tabular-nums">
                           {formatCOP(totalLineasDetalleVenta)}
                         </strong>
@@ -1623,10 +1617,11 @@ export function VentasPage() {
         <div className="fixed inset-0 z-50 flex min-h-0 items-stretch justify-center sm:items-center p-0 sm:p-3 md:p-5 overflow-y-auto bg-brand-dark/50 backdrop-blur-sm">
           <div className="mym-surface-modal flex min-h-0 w-full max-w-none flex-col overflow-hidden rounded-none ring-0 h-[100dvh] max-h-[100dvh] sm:h-[min(96dvh,1080px)] sm:max-h-[min(96dvh,1080px)] sm:max-w-[min(98vw,90rem)] md:max-w-[min(98vw,96rem)] sm:rounded-2xl sm:ring-1 sm:my-4">
             <div className="mym-dialog-header flex items-start justify-between gap-3 shrink-0">
-              <div>
-                <h2 className="mym-dialog-title text-lg">Nueva venta</h2>
-                <p className="mym-dialog-subtitle">Cliente, carrito y pago en pasos guiados.</p>
-              </div>
+              <MymModalHeaderTitle
+                title="Nueva venta"
+                subtitle="Proceso de venta en el almacén"
+                titleId="ventas-modal-title"
+              />
               <button
                 type="button"
                 onClick={cerrarModal}
@@ -2025,7 +2020,7 @@ export function VentasPage() {
                       producto(s)
                     </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[min(62dvh,720px)] lg:max-h-[min(68dvh,820px)] overflow-y-auto pr-1">
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 max-h-[min(80dvh,900px)] lg:max-h-[min(92dvh,1000px)] overflow-y-auto pr-1">
                       {productosFiltrados.map((prod) => {
                         const stock = Number(prod.stock_actual) || 0;
                         const enCarrito = ventaForm.productos.find(
@@ -2034,9 +2029,9 @@ export function VentasPage() {
                         return (
                           <div
                             key={prod.id_producto}
-                            className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-yellow/40 transition-colors"
+                            className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-yellow/40 transition-colors"
                           >
-                            <div className="h-16 w-16 shrink-0 rounded-lg bg-slate-100 border border-slate-100 overflow-hidden">
+                            <div className="h-20 w-20 shrink-0 rounded-xl bg-slate-100 border border-slate-100 overflow-hidden">
                               {prod.imagen ? (
                                 <img
                                   src={prod.imagen}
@@ -2044,26 +2039,26 @@ export function VentasPage() {
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                <div className="h-full w-full flex items-center justify-center text-[10px] text-slate-400 text-center px-1">
+                                <div className="h-full w-full flex items-center justify-center text-[11px] text-slate-400 text-center px-2">
                                   Sin foto
                                 </div>
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-slate-900 leading-tight line-clamp-2">
+                              <p className="text-base font-semibold text-slate-900 leading-tight line-clamp-2">
                                 {prod.nombre_producto}
                               </p>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
+                              <p className="text-sm text-slate-500 mt-1">
                                 {[prod.nombre_marca, prod.nombre_categoria]
                                   .filter(Boolean)
                                   .join(' · ') || '—'}
                               </p>
-                              <p className="text-sm font-bold text-brand-dark mt-1">
+                              <p className="text-base font-bold text-brand-dark mt-2">
                                 {formatCOP(prod.precio_producto_venta)}
                               </p>
-                              <div className="flex flex-wrap items-center gap-2 mt-2">
+                              <div className="flex flex-wrap items-center gap-3 mt-3">
                                 <span
-                                  className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                                  className={`text-[11px] font-medium px-3 py-1 rounded-full ${
                                     stock > 0
                                       ? 'bg-emerald-100 text-emerald-800'
                                       : 'bg-red-100 text-red-800'
@@ -2072,7 +2067,7 @@ export function VentasPage() {
                                   Stock: {stock}
                                 </span>
                                 {enCarrito && (
-                                  <span className="text-[10px] text-blue-700 font-medium">
+                                  <span className="text-[11px] text-blue-700 font-medium">
                                     En carrito: {enCarrito.cantidad}
                                   </span>
                                 )}
@@ -2082,7 +2077,7 @@ export function VentasPage() {
                                     agregarProductoAVenta(prod.id_producto)
                                   }
                                   disabled={stock < 1}
-                                  className="ml-auto text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-yellow text-brand-dark hover:bg-yellow-400 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="ml-auto text-sm font-semibold px-4 py-2 rounded-lg bg-brand-yellow text-brand-dark hover:bg-yellow-400 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   Agregar
                                 </button>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
 import { formatCOP } from '../utils/currency.js';
 import { MoneyAligned } from '../components/MoneyAligned.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { NuevoProductoModal } from '../components/NuevoProductoModal.jsx';
 import { SelectMarcaConBusqueda } from '../components/SelectMarcaConBusqueda.jsx';
 import { SelectCategoriaConBusqueda } from '../components/SelectCategoriaConBusqueda.jsx';
@@ -90,13 +91,9 @@ function fechaLimiteAnulacionCompra(detalle) {
   return limite;
 }
 
-/** Coherente con el backend: anular solo si la API indica `puede_anular` o reglas legacy. */
+/** Permite anular cualquier compra que siga en estado registrada, aunque no esté autorizada. */
 function puedeAnularCompraDetalle(c) {
-  if (!c || c.estado !== 'registrada') return false;
-  if (c.puede_anular === true) return true;
-  if (c.tiene_productos_standby === false) return false;
-  if (c.puede_anular === false) return false;
-  return c.puede_anular_por_plazo_entrega !== false;
+  return Boolean(c && c.estado === 'registrada');
 }
 
 export function ComprasPage() {
@@ -125,6 +122,8 @@ export function ComprasPage() {
   const [motivoAnulacion, setMotivoAnulacion] = useState('');
   const [anulando, setAnulando] = useState(false);
   const [errorAnular, setErrorAnular] = useState('');
+  const [errorRecepcion, setErrorRecepcion] = useState('');
+  const [lineasRecepcion, setLineasRecepcion] = useState([]);
   const [marcandoRecibida, setMarcandoRecibida] = useState(false);
   const [showModalAutorizarCompra, setShowModalAutorizarCompra] = useState(false);
   /** Tras guardar ficha desde el modal «Compra autorizada», recargar este detalle. */
@@ -582,23 +581,73 @@ export function ComprasPage() {
     }
   };
 
+  const actualizarLineaRecepcion = (id, field, value) => {
+    setLineasRecepcion((prev) =>
+      prev.map((linea) =>
+        linea.id_detalle_compra_producto === id
+          ? { ...linea, [field]: value }
+          : linea
+      )
+    );
+  };
+
   const enviarMarcarRecibida = async () => {
     if (!detalleCompra?.id_compra) return;
-    setError('');
+    setErrorRecepcion('');
     setMarcandoRecibida(true);
+
+    const invalidLinea = lineasRecepcion.find((linea) => {
+      const recibido = Number(linea.cantidad_recibida);
+      return (
+        !Number.isFinite(recibido) ||
+        recibido < 0 ||
+        !Number.isInteger(recibido)
+      );
+    });
+    if (invalidLinea) {
+      setErrorRecepcion(
+        'Revise las cantidades recibidas; deben ser números enteros mayores o iguales a 0.'
+      );
+      setMarcandoRecibida(false);
+      return;
+    }
+
+    const faltaObservacion = lineasRecepcion.some((linea) => {
+      const pedido = Number(linea.cantidad) || 0;
+      const recibido = Number(linea.cantidad_recibida) || 0;
+      return recibido !== pedido && !String(linea.observacion_recibida || '').trim();
+    });
+    if (faltaObservacion) {
+      setErrorRecepcion(
+        'Agregue una observación para las líneas con cantidad recibida diferente a la cantidad pedida.'
+      );
+      setMarcandoRecibida(false);
+      return;
+    }
+
     try {
       const t = getStoredToken();
       const res = await fetch(`/api/compras/${detalleCompra.id_compra}/recibida`, {
         method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
           ...(t ? { Authorization: `Bearer ${t}` } : {})
-        }
+        },
+        body: JSON.stringify({
+          lineas: lineasRecepcion.map((linea) => ({
+            id_detalle_compra_producto: linea.id_detalle_compra_producto,
+            cantidad_recibida: Number(linea.cantidad_recibida),
+            observacion_recibida: String(linea.observacion_recibida || '').trim()
+          }))
+        })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.mensaje || `Error ${res.status}`);
       }
       setShowModalAutorizarCompra(false);
+      setLineasRecepcion([]);
+      setErrorRecepcion('');
       await verDetalle(detalleCompra.id_compra);
       await cargarCompras();
     } catch (e) {
@@ -628,6 +677,13 @@ export function ComprasPage() {
       },
       { baseDian: 0, ivaDian: 0, totalPagado: 0 }
     ) ?? { baseDian: 0, ivaDian: 0, totalPagado: 0 };
+
+  const mostrarColumnasRecepcion =
+    Boolean(
+      detalleCompra?.detalle?.some(
+        (d) => d.cantidad_recibida != null || d.observacion_recibida != null
+      )
+    );
 
   const totalPaginas = Math.max(1, Math.ceil(totalLista / MYM_PAGE_SIZE));
   const hayFiltrosActivos =
@@ -833,12 +889,14 @@ export function ComprasPage() {
 
       {/* Modal nueva compra */}
       {showModal && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-brand-dark/40 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-5xl rounded-xl bg-white shadow-lg my-8 max-h-[calc(100vh-3rem)] flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 shrink-0">
-              <h2 className="text-base font-semibold text-slate-900">
-                Registrar compra
-              </h2>
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-brand-dark/40 backdrop-blur-sm p-0 overflow-y-auto">
+          <div className="h-full w-full max-w-full max-h-full rounded-none bg-white shadow-none flex flex-col">
+            <div className="mym-dialog-header flex items-start justify-between gap-4 shrink-0">
+              <MymModalHeaderTitle
+                title="Registrar compra"
+                subtitle="Nueva compra en el almacén"
+                titleId="compras-modal-title"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -1363,11 +1421,9 @@ export function ComprasPage() {
                     detalleCompra.tiene_productos_standby !== false &&
                     detalleCompra.puede_anular_por_plazo_entrega === false && (
                       <div className="rounded-lg border border-sky-200 bg-sky-50/90 px-3 py-2 text-xs text-sky-950 leading-relaxed">
-                        <span className="font-semibold">Plazo de anulación vencido.</span>{' '}
-                        Ya no puede anularse la compra completa según el tiempo de entrega registrado
-                        del proveedor. Las reclamaciones por garantía o devoluciones parciales (por
-                        ítem) se gestionarán desde el módulo de ventas y garantías cuando esté
-                        operativo, con trazabilidad al proveedor y registro del movimiento.
+                        <span className="font-semibold">No cumplió el tiempo estipulado de entrega acordado.</span>{' '}
+                        Aun así, la compra puede anularse desde este registro. La anulación
+                        revertirá los movimientos e inventario asociados a esta compra.
                       </div>
                     )}
 
@@ -1376,6 +1432,12 @@ export function ComprasPage() {
                       <tr>
                         <th className="text-left px-2 py-2">Producto</th>
                         <th className="text-right px-2 py-2">Cant.</th>
+                        {mostrarColumnasRecepcion && (
+                          <>
+                            <th className="text-right px-2 py-2">Recibido</th>
+                            <th className="text-left px-2 py-2">Observaciones</th>
+                          </>
+                        )}
                         <th className="text-right px-2 py-2">Precio Unit. + IVA</th>
                         <th className="text-right px-2 py-2">Desc. %</th>
                         <th className="text-right px-2 py-2">Base (DIAN)</th>
@@ -1400,6 +1462,16 @@ export function ComprasPage() {
                           <tr key={d.id_detalle_compra_producto}>
                             <td className="px-2 py-2">{d.nombre_producto}</td>
                             <td className="px-2 py-2 text-right">{d.cantidad}</td>
+                            {mostrarColumnasRecepcion && (
+                              <>
+                                <td className="px-2 py-2 text-right">
+                                  {d.cantidad_recibida != null ? d.cantidad_recibida : '—'}
+                                </td>
+                                <td className="px-2 py-2 break-words max-w-[12rem] whitespace-normal">
+                                  {d.observacion_recibida || '—'}
+                                </td>
+                              </>
+                            )}
                             <td className="px-2 py-2 text-right whitespace-nowrap">
                               {lista != null
                                 ? <MoneyAligned value={lista} />
@@ -1461,7 +1533,23 @@ export function ComprasPage() {
                     {detalleCompra.estado === 'registrada' && (
                       <button
                         type="button"
-                        onClick={() => setShowModalAutorizarCompra(true)}
+                        onClick={() => {
+                          setErrorRecepcion('');
+                          setLineasRecepcion(
+                            (detalleCompra.detalle || []).map((d) => ({
+                              id_detalle_compra_producto:
+                                d.id_detalle_compra_producto,
+                              nombre_producto: d.nombre_producto,
+                              cantidad: Number(d.cantidad) || 0,
+                              cantidad_recibida:
+                                d.cantidad_recibida != null
+                                  ? Number(d.cantidad_recibida)
+                                  : Number(d.cantidad) || 0,
+                              observacion_recibida: d.observacion_recibida || ''
+                            }))
+                          );
+                          setShowModalAutorizarCompra(true);
+                        }}
                         className="rounded-lg border border-sky-300 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100"
                       >
                         Compra autorizada
@@ -1496,72 +1584,106 @@ export function ComprasPage() {
             aria-modal="true"
             aria-labelledby="autorizar-compra-titulo"
           >
-            <h3
-              id="autorizar-compra-titulo"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Compra autorizada — pasar al inventario activo
-            </h3>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Los productos nuevos en una compra quedan en <strong>standby</strong> hasta completar la
-              ficha y activarlos. Cuando todos pasen a inventario activo, la compra se entiende
-              autorizada y el botón «Anular compra» deja de mostrarse.
-            </p>
-            {(() => {
-              const lineasStandby = (detalleCompra.detalle || []).filter(
-                (d) => String(d.producto_estado || '').toLowerCase() === 'standby'
-              );
-              return lineasStandby.length > 0 ? (
-                <ul className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-                  {lineasStandby.map((d) => (
-                    <li
-                      key={d.id_detalle_compra_producto}
-                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-sm"
-                    >
-                      <span className="font-medium text-slate-900">
-                        {d.nombre_producto}{' '}
-                        <span className="text-amber-800 text-xs">(standby)</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowModalAutorizarCompra(false);
-                          abrirCompletarFichaDesdeAutorizar(d.id_producto);
-                        }}
-                        className="shrink-0 rounded-lg bg-brand-yellow px-3 py-1.5 text-xs font-semibold text-brand-dark hover:bg-yellow-400"
-                      >
-                        Completar ficha en inventario
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-4 text-sm text-slate-700 border-t border-slate-100 pt-4">
-                  No hay productos en standby en esta compra: todos están en inventario activo. Confirme
-                  el registro formal para cerrar el flujo.
-                </p>
-              );
-            })()}
-            <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end mt-6">
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title="Compra autorizada — pasar al inventario activo"
+                titleId="autorizar-compra-titulo"
+              />
               <button
                 type="button"
                 onClick={() => setShowModalAutorizarCompra(false)}
+                className="btn-modal-close-x"
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
+            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+              Compare la cantidad recibida con lo pedido antes de autorizar la compra.
+              El valor de la compra se mantiene según la cantidad pedida en factura. Si ingresaron
+              unidades adicionales, se sumarán al inventario como cortesía del proveedor.
+            </p>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/90 p-4 mt-4 text-sm text-slate-700">
+              <p className="font-semibold">Notas importantes</p>
+              <ul className="list-disc list-inside space-y-1 mt-2 text-sm text-slate-700">
+                <li>El total de la compra seguirá calculado con la cantidad pedida.</li>
+                <li>La cantidad recibida se usa para ajustar el inventario.</li>
+                <li>Si hay diferencia, agregue una observación en la línea correspondiente.</li>
+              </ul>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <table className="mym-table w-full text-sm">
+                <thead className="mym-thead">
+                  <tr>
+                    <th className="px-2 py-2 text-left">Producto</th>
+                    <th className="px-2 py-2 text-right">Cant. pedida</th>
+                    <th className="px-2 py-2 text-right">Cant. recibida</th>
+                    <th className="px-2 py-2 text-left">Observaciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lineasRecepcion.map((linea) => (
+                    <tr key={linea.id_detalle_compra_producto}>
+                      <td className="px-2 py-2">{linea.nombre_producto}</td>
+                      <td className="px-2 py-2 text-right">{linea.cantidad}</td>
+                      <td className="px-2 py-2 text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          value={linea.cantidad_recibida}
+                          onChange={(e) =>
+                            actualizarLineaRecepcion(
+                              linea.id_detalle_compra_producto,
+                              'cantidad_recibida',
+                              e.target.value === '' ? '' : Number(e.target.value)
+                            )
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-brand-yellow/50"
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="text"
+                          value={linea.observacion_recibida}
+                          onChange={(e) =>
+                            actualizarLineaRecepcion(
+                              linea.id_detalle_compra_producto,
+                              'observacion_recibida',
+                              e.target.value
+                            )
+                          }
+                          placeholder="Ej. falta 2, llegaron 4 de más..."
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-brand-yellow/50"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {errorRecepcion && (
+              <p className="text-sm text-red-600 mt-3">{errorRecepcion}</p>
+            )}
+            <div className="flex flex-col-reverse sm:flex-row gap-2 justify-end mt-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowModalAutorizarCompra(false);
+                  setLineasRecepcion([]);
+                  setErrorRecepcion('');
+                }}
                 className="btn-modal-dismiss-bordered py-2.5"
               >
                 Cerrar
               </button>
-              {(detalleCompra.detalle || []).every(
-                (d) => String(d.producto_estado || '').toLowerCase() !== 'standby'
-              ) && (
-                <button
-                  type="button"
-                  disabled={marcandoRecibida}
-                  onClick={() => void enviarMarcarRecibida()}
-                  className="rounded-lg bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {marcandoRecibida ? 'Guardando…' : 'Confirmar compra autorizada'}
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={marcandoRecibida}
+                onClick={() => void enviarMarcarRecibida()}
+                className="rounded-lg bg-brand-dark px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {marcandoRecibida ? 'Guardando…' : 'Confirmar compra autorizada'}
+              </button>
             </div>
           </div>
         </div>
@@ -1575,15 +1697,29 @@ export function ComprasPage() {
             aria-modal="true"
             aria-labelledby="anular-compra-titulo"
           >
-            <h3
-              id="anular-compra-titulo"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Anular compra #{detalleCompra.id_compra}
-            </h3>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Se descontará del inventario la cantidad de cada producto de esta
-              compra. Indique el motivo; quedará guardado para auditoría.
+            <div className="mym-dialog-header flex items-start justify-between gap-3">
+              <MymModalHeaderTitle
+                title={`Anular compra #${detalleCompra.id_compra}`}
+                titleId="anular-compra-titulo"
+              />
+              <button
+                type="button"
+                onClick={() => setShowModalAnular(false)}
+                className="btn-modal-close-x"
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 leading-relaxed">
+              <p className="font-semibold">No cumplió el tiempo estipulado de entrega acordado.</p>
+              <p className="mt-1">
+                Si anula esta compra, se revertirán las acciones registradas y el inventario
+                asociado a este registro se actualizará en consecuencia.
+              </p>
+            </div>
+            <p className="text-sm text-slate-600 mt-4 leading-relaxed">
+              Indique el motivo de la anulación; quedará guardado para auditoría.
             </p>
             <label
               htmlFor="motivo-anulacion-compra"
@@ -1658,7 +1794,7 @@ export function ComprasPage() {
                 }}
                 className="btn-modal-dismiss-bordered py-2.5"
               >
-                No, gracias
+                Enviar, Stanbay
               </button>
               <button
                 type="button"

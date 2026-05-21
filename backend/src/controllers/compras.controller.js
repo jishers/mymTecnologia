@@ -256,7 +256,8 @@ export const marcarCompraRecibidaController = async (req, res) => {
     return res.status(400).json({ mensaje: 'ID de compra inválido' });
   }
   try {
-    const compra = await marcarCompraRecibida(idNum);
+    const lineas = Array.isArray(req.body?.lineas) ? req.body.lineas : [];
+    const compra = await marcarCompraRecibida(idNum, lineas);
     res.json({
       mensaje: 'Compra marcada como recibida (autorizada). Ya no puede anularse.',
       compra

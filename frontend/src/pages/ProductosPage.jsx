@@ -5,6 +5,7 @@ import { SelectMarcaConBusqueda } from '../components/SelectMarcaConBusqueda.jsx
 import { SelectCategoriaConBusqueda } from '../components/SelectCategoriaConBusqueda.jsx';
 import { NuevaCategoriaRapidaModal } from '../components/NuevaCategoriaRapidaModal.jsx';
 import { NuevaMarcaRapidaModal } from '../components/NuevaMarcaRapidaModal.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { ImportarProductosModal } from '../components/ImportarProductosModal.jsx';
 import { NuevoProductoModal } from '../components/NuevoProductoModal.jsx';
 import { MoneyAligned } from '../components/MoneyAligned.jsx';
@@ -1115,10 +1116,11 @@ export function ProductosPage() {
               aria-labelledby="producto-modal-titulo"
               onMouseDown={(e) => e.stopPropagation()}
             >
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-              <h2 id="producto-modal-titulo" className="text-sm font-semibold text-slate-900">
-                {editing ? 'Editar Producto' : 'Nuevo Producto'}
-              </h2>
+            <div className="mym-dialog-header flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+              <MymModalHeaderTitle
+                title={editing ? 'Editar Producto' : 'Nuevo Producto'}
+                titleId="producto-modal-titulo"
+              />
               <button
                 type="button"
                 onClick={closeProductoModal}
@@ -1460,18 +1462,12 @@ export function ProductosPage() {
             className="relative w-full max-w-xl max-h-[min(85vh,32rem)] rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200/80 flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-5 py-3">
-              <div className="min-w-0 flex-1 pr-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Descripción del producto
-                </p>
-                <h3
-                  id="desc-modal-titulo"
-                  className="mt-1 text-base font-semibold text-slate-900 leading-snug"
-                >
-                  {descripcionModal.titulo}
-                </h3>
-              </div>
+            <div className="mym-dialog-header flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-5 py-3">
+              <MymModalHeaderTitle
+                title={descripcionModal.titulo}
+                subtitle="Descripción del producto"
+                titleId="desc-modal-titulo"
+              />
               <button
                 type="button"
                 onClick={() => setDescripcionModal(null)}
@@ -1496,20 +1492,26 @@ export function ProductosPage() {
           onClick={() => setImageModal(null)}
           role="dialog"
           aria-modal="true"
-          aria-label="Vista previa de imagen"
+          aria-labelledby="imagen-modal-titulo"
         >
           <div
             className="relative max-w-lg w-full rounded-xl bg-white p-3 shadow-2xl ring-1 ring-black/10"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setImageModal(null)}
-              className="btn-modal-close-floating"
-              aria-label="Cerrar"
-            >
-              ×
-            </button>
+            <div className="mym-dialog-header flex items-start justify-between gap-3 pb-2 border-b border-slate-200">
+              <MymModalHeaderTitle
+                title="Vista previa de imagen"
+                titleId="imagen-modal-titulo"
+              />
+              <button
+                type="button"
+                onClick={() => setImageModal(null)}
+                className="btn-modal-close-floating"
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
             <div className="flex max-h-[min(55vh,420px)] w-full items-center justify-center overflow-hidden rounded-lg bg-slate-50">
               <img
                 src={imageModal}

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { formatCOP } from '../../utils/currency.js';
 import { fetchProductoPorId } from '../catalogoApi.js';
 import { useCatalogoCart } from '../CatalogoCartContext.jsx';
+import { StockLimitDialog } from '../components/StockLimitDialog.jsx';
 import { CATALOGO_COMPLETO_PATH } from '../routes.js';
 
 export function CatalogoProducto() {
@@ -13,6 +14,7 @@ export function CatalogoProducto() {
   const [error, setError] = useState('');
   const [cantidad, setCantidad] = useState(1);
   const [msg, setMsg] = useState('');
+  const [stockAlertOpen, setStockAlertOpen] = useState(false);
   const { agregar, sincronizarStock } = useCatalogoCart();
 
   useEffect(() => {
@@ -44,12 +46,28 @@ export function CatalogoProducto() {
   const stock = producto ? Math.max(0, Math.floor(Number(producto.stock_actual) || 0)) : 0;
   const precio = producto ? Number(producto.precio_producto_venta) || 0 : 0;
 
+  const handleCantidadChange = (value) => {
+    const requested = Math.max(1, parseInt(value, 10) || 1);
+    if (requested > stock) {
+      setCantidad(stock || 1);
+      setStockAlertOpen(true);
+      return;
+    }
+    setCantidad(requested);
+  };
+
   const handleAgregar = () => {
     setMsg('');
     if (!producto) return;
     const r = agregar(producto, cantidad);
-    if (!r.ok) setMsg(r.mensaje);
-    else setMsg('Producto agregado al carrito');
+    if (!r.ok) {
+      setMsg(r.mensaje);
+      if (r.mensaje?.toLowerCase().includes('solo hay')) {
+        setStockAlertOpen(true);
+      }
+    } else {
+      setMsg('Producto agregado al carrito');
+    }
   };
 
   if (loading) {
@@ -125,9 +143,7 @@ export function CatalogoProducto() {
               min={1}
               max={Math.max(1, stock)}
               value={cantidad}
-              onChange={(e) =>
-                setCantidad(Math.max(1, Math.min(stock || 1, parseInt(e.target.value, 10) || 1)))
-              }
+              onChange={(e) => handleCantidadChange(e.target.value)}
               disabled={stock <= 0}
               className="w-20 rounded-lg border border-slate-300 px-3 py-2 text-center font-semibold tabular-nums disabled:opacity-50"
             />
@@ -153,6 +169,12 @@ export function CatalogoProducto() {
               {msg}
             </p>
           )}
+          <StockLimitDialog
+            open={stockAlertOpen}
+            nombre={producto.nombre_producto}
+            stock={stock}
+            onClose={() => setStockAlertOpen(false)}
+          />
         </div>
       </div>
     </div>

@@ -240,21 +240,120 @@ export const anularCompraEnTransaccion = async (connection, id_compra, motivoAnu
 };
 
 /** Marca la compra como recibida/autorizada; deja de poder anularse. */
-export const marcarCompraRecibida = async (id_compra) => {
+export const marcarCompraRecibida = async (id_compra, lineas = []) => {
   const idNum = parseInt(id_compra, 10);
   if (!Number.isFinite(idNum)) {
     throw new Error('ID de compra inválido');
   }
-  const [r] = await pool.query(
-    `UPDATE compras SET estado = 'recibida' WHERE id_compra = ? AND estado = 'registrada'`,
-    [idNum]
-  );
-  if (r.affectedRows === 0) {
-    const [c] = await pool.query(`SELECT estado FROM compras WHERE id_compra = ?`, [idNum]);
-    if (!c.length) throw new Error('Compra no encontrada');
-    throw new Error(
-      'Solo se pueden marcar como recibidas las compras en estado «registrada»'
-    );
+
+  const parseLineas = Array.isArray(lineas)
+    ? lineas
+    : [];
+  const lineasMap = new Map();
+  for (const linea of parseLineas) {
+    const idDetalle = Number(linea.id_detalle_compra_producto);
+    if (!Number.isFinite(idDetalle)) continue;
+    lineasMap.set(idDetalle, {
+      cantidad_recibida:
+        linea.cantidad_recibida != null
+          ? Number(linea.cantidad_recibida)
+          : null,
+      observacion_recibida:
+        linea.observacion_recibida != null
+          ? String(linea.observacion_recibida).trim()
+          : null
+    });
   }
-  return obtenerCompraPorId(idNum);
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [comprasRows] = await connection.query(
+      `SELECT estado FROM compras WHERE id_compra = ? FOR UPDATE`,
+      [idNum]
+    );
+    if (!comprasRows.length) {
+      throw new Error('Compra no encontrada');
+    }
+    const compraPrev = comprasRows[0];
+    if (compraPrev.estado !== 'registrada') {
+      throw new Error(
+        'Solo se pueden marcar como recibidas las compras en estado «registrada»'
+      );
+    }
+
+    const [detalleRows] = await connection.query(
+      `SELECT id_detalle_compra_producto, id_producto, cantidad,
+              cantidad_recibida, observacion_recibida
+       FROM detalle_compra_producto
+       WHERE id_compra = ?
+       FOR UPDATE`,
+      [idNum]
+    );
+
+    for (const detalle of detalleRows) {
+      const oldRecibida =
+        detalle.cantidad_recibida != null
+          ? Number(detalle.cantidad_recibida)
+          : Number(detalle.cantidad) || 0;
+      const linea = lineasMap.get(detalle.id_detalle_compra_producto);
+      const nuevaRecibida = linea?.cantidad_recibida != null
+        ? Number(linea.cantidad_recibida)
+        : oldRecibida;
+      if (!Number.isFinite(nuevaRecibida) || nuevaRecibida < 0) {
+        throw new Error(
+          `Cantidad recibida inválida para el detalle #${detalle.id_detalle_compra_producto}`
+        );
+      }
+      const observacion = linea?.observacion_recibida ?? detalle.observacion_recibida ?? null;
+
+      const delta = nuevaRecibida - oldRecibida;
+      if (delta !== 0) {
+        if (delta < 0) {
+          const [prodRows] = await connection.query(
+            `SELECT stock_actual FROM productos WHERE id_producto = ? FOR UPDATE`,
+            [detalle.id_producto]
+          );
+          const stockActual = Number(prodRows[0]?.stock_actual || 0);
+          if (stockActual + delta < 0) {
+            throw new Error(
+              `No se puede actualizar la recepción del producto #${detalle.id_producto}: stock insuficiente para ajustar ${delta} unidades.`
+            );
+          }
+        }
+        await aplicarDeltaStockProducto(connection, detalle.id_producto, delta);
+      }
+
+      if (
+        nuevaRecibida !== oldRecibida ||
+        String(observacion || '') !== String(detalle.observacion_recibida || '')
+      ) {
+        await connection.query(
+          `UPDATE detalle_compra_producto
+           SET cantidad_recibida = ?, observacion_recibida = ?
+           WHERE id_detalle_compra_producto = ?`,
+          [nuevaRecibida, observacion || null, detalle.id_detalle_compra_producto]
+        );
+      }
+    }
+
+    const [r] = await connection.query(
+      `UPDATE compras SET estado = 'recibida' WHERE id_compra = ? AND estado = 'registrada'`,
+      [idNum]
+    );
+    if (r.affectedRows === 0) {
+      throw new Error(
+        'Solo se pueden marcar como recibidas las compras en estado «registrada»'
+      );
+    }
+
+    await connection.commit();
+    return obtenerCompraPorId(idNum);
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 };

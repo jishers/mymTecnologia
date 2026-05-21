@@ -255,9 +255,11 @@ CREATE TABLE detalle_compra_producto (
     id_compra INT NOT NULL,
     id_producto INT NOT NULL,
     cantidad INT NOT NULL,
+    cantidad_recibida INT NULL COMMENT 'Cantidad realmente recibida; si es NULL se usa la cantidad pedida original',
     precio_unitario DECIMAL(10,2) NOT NULL COMMENT 'Valor unitario efectivamente pagado al proveedor (precio factura, con IVA en el precio; no es la base gravable)',
     precio_lista_con_iva DECIMAL(10,2) NULL COMMENT 'Precio unitario con IVA antes del descuento (referencia factura)',
     descuento_pct DECIMAL(5,2) NOT NULL DEFAULT 0 COMMENT 'Descuento % sobre el precio con IVA',
+    observacion_recibida TEXT NULL COMMENT 'Observación en la recepción / diferencias de cantidad',
     subtotal DECIMAL(10,2) GENERATED ALWAYS AS (cantidad * precio_unitario) STORED,
     CONSTRAINT chk_dcp_cantidad_pos CHECK (cantidad > 0),
     CONSTRAINT fk_detallecompra_compra FOREIGN KEY (id_compra) REFERENCES compras(id_compra)

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import {
   parsePlantillaProductosCsv,
   parsePlantillaProductosXlsx,
@@ -168,13 +169,12 @@ export function ImportarProductosModal({ open, onClose, onExito }) {
         aria-labelledby="import-productos-titulo"
         className="mym-surface-modal relative w-full max-w-xl p-6 max-h-[min(90vh,720px)] overflow-y-auto"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id="import-productos-titulo" className="mym-dialog-title text-lg">
-              Importar productos
-            </h2>
-            <p className="mym-dialog-subtitle">Plantilla, archivo y vista previa antes de confirmar.</p>
-          </div>
+        <div className="mym-dialog-header flex items-start justify-between gap-3">
+          <MymModalHeaderTitle
+            title="Importar productos"
+            subtitle="Plantilla, archivo y vista previa antes de confirmar."
+            titleId="import-productos-titulo"
+          />
           <button
             type="button"
             onClick={handleClose}

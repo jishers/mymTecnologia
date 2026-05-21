@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
+import { MymModalHeaderTitle } from '../components/MymBrandLogo.jsx';
 import { formatCOP } from '../utils/currency.js';
 import { productoCumpleBusquedaFuzzy } from '../utils/busquedaProductoFuzzy.js';
 
@@ -275,18 +276,12 @@ export function GarantiasModal({
         aria-modal="true"
         aria-labelledby="garantias-modal-titulo"
       >
-        <div className="flex items-start justify-between border-b border-slate-200 px-4 py-3 sticky top-0 bg-white z-10">
-          <div>
-            <h2
-              id="garantias-modal-titulo"
-              className="text-base font-semibold text-slate-900"
-            >
-              Garantía y reclamo
-            </h2>
-            {idVenta && (
-              <p className="text-xs text-slate-500 mt-0.5">Venta #{idVenta}</p>
-            )}
-          </div>
+        <div className="mym-dialog-header flex items-start justify-between border-b border-slate-200 px-4 py-3 sticky top-0 bg-white z-10">
+          <MymModalHeaderTitle
+            title="Garantía y reclamo"
+            subtitle={idVenta ? `Venta #${idVenta}` : undefined}
+            titleId="garantias-modal-titulo"
+          />
           <button
             type="button"
             onClick={onClose}

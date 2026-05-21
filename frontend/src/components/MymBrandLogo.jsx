@@ -48,11 +48,16 @@ export function MymBrandLogo({ variant = 'default', className = '' }) {
   );
 }
 
-export function MymModalHeaderTitle({ title, subtitle, titleId = 'mym-modal-title' }) {
+export function MymModalHeaderTitle({ title, subtitle, titleId = 'mym-modal-title', label = 'Almacén' }) {
   return (
     <div className="flex min-w-0 items-start gap-3">
       <MymBrandLogo variant="compact" className="shrink-0 pt-0.5" />
       <div className="min-w-0">
+        {label ? (
+          <p className="text-xs uppercase tracking-[0.3em] text-slate-500 mb-1">
+            {label}
+          </p>
+        ) : null}
         <h2 id={titleId} className="mym-dialog-title pr-2">
           {title}
         </h2>

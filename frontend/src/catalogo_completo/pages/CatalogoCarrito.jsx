@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { formatCOP } from '../../utils/currency.js';
 import { useCatalogoCart } from '../CatalogoCartContext.jsx';
+import { StockLimitDialog } from '../components/StockLimitDialog.jsx';
 import { STORAGE_CARRITO_PARA_VENTA } from '../../constants/ventaDesdeCatalogo.js';
 import { CATALOGO_COMPLETO_PATH } from '../routes.js';
 
@@ -10,6 +11,7 @@ export function CatalogoCarrito() {
   const base = CATALOGO_COMPLETO_PATH;
   const { items, totalPrecio, actualizarCantidad, quitar, vaciar } = useCatalogoCart();
   const [errorContinuar, setErrorContinuar] = useState('');
+  const [stockAlert, setStockAlert] = useState({ open: false, stock: 0, nombre: '' });
 
   const continuarConVenta = () => {
     setErrorContinuar('');
@@ -81,12 +83,17 @@ export function CatalogoCarrito() {
                     min={1}
                     max={max}
                     value={linea.cantidad}
-                    onChange={(e) =>
-                      actualizarCantidad(
-                        linea.id_producto,
-                        Math.max(1, Math.min(max, parseInt(e.target.value, 10) || 1))
-                      )
-                    }
+                    onChange={(e) => {
+                      const requested = Math.max(1, parseInt(e.target.value, 10) || 1);
+                      if (requested > max) {
+                        setStockAlert({
+                          open: true,
+                          stock: max,
+                          nombre: linea.nombre_producto
+                        });
+                      }
+                      actualizarCantidad(linea.id_producto, requested);
+                    }}
                     className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-center text-sm font-semibold"
                   />
                   <button
@@ -127,6 +134,12 @@ export function CatalogoCarrito() {
           </p>
         </div>
       </div>
+      <StockLimitDialog
+        open={stockAlert.open}
+        nombre={stockAlert.nombre}
+        stock={stockAlert.stock}
+        onClose={() => setStockAlert((prev) => ({ ...prev, open: false }))}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getStoredToken } from '../context/AuthContext.jsx';
+import { MymBrandLogo } from '../components/MymBrandLogo.jsx';
 
 /**
  * Botón flotante para bloquear la pantalla (opaca el contenido).
@@ -86,12 +87,17 @@ export function BloqueoPantallaFlotante() {
           aria-labelledby="bloqueo-pantalla-titulo"
         >
           <div className="w-full max-w-sm rounded-2xl border border-slate-600/80 bg-brand-dark p-6 text-white shadow-2xl">
-            <h2 id="bloqueo-pantalla-titulo" className="text-lg font-semibold text-brand-yellow">
-              Pantalla bloqueada
-            </h2>
-            <p className="mt-2 text-sm text-slate-300">
-              Ingrese la contraseña con la que inició sesión para continuar.
-            </p>
+            <div className="flex items-start gap-3">
+              <MymBrandLogo variant="compact" className="shrink-0" />
+              <div>
+                <h2 id="bloqueo-pantalla-titulo" className="text-lg font-semibold text-brand-yellow">
+                  Pantalla bloqueada
+                </h2>
+                <p className="mt-2 text-sm text-slate-300">
+                  Ingrese la contraseña con la que inició sesión para continuar.
+                </p>
+              </div>
+            </div>
             <form onSubmit={desbloquear} className="mt-5 space-y-4">
               <div>
                 <label htmlFor="bloqueo-contrasena" className="sr-only">
