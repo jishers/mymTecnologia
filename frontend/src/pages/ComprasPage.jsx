@@ -17,7 +17,9 @@ import {
 import {
   calcularDesgloseLineaCompra,
   desgloseIvaDianDesdeTotalPagado,
-  IVA_COMPRA_FRACCION
+  IVA_COMPRA_FRACCION,
+  precioConIvaDesdeSinIva,
+  precioSinIvaDesdeConIva
 } from '../utils/compraLineaIva.js';
 import { MYM_PAGE_SIZE } from '../constants/paginacion.js';
 
@@ -28,9 +30,9 @@ const lineaVacia = () => ({
   id_categoria: '',
   id_marca: '',
   cantidad: 1,
-  /** Precio unitario con IVA incluido (factura). */
-  precio_unitario_con_iva: '',
-  /** Descuento % sobre el valor con IVA. */
+  /** Valor del producto por unidad (sin IVA). */
+  precio_unitario_sin_iva: '',
+  /** Descuento % solo sobre el valor del producto (sin IVA). */
   descuento_pct: ''
 });
 
@@ -249,7 +251,7 @@ export function ComprasPage() {
 
   const desgloseLinea = (linea) =>
     calcularDesgloseLineaCompra({
-      precioUnitConIva: linea.precio_unitario_con_iva,
+      precioUnitSinIva: linea.precio_unitario_sin_iva,
       cantidad: linea.cantidad,
       descuentoPct: linea.descuento_pct
     });
@@ -273,7 +275,7 @@ export function ComprasPage() {
     let v = valor;
     if (campo === 'cantidad') {
       v = soloDigitos(String(valor));
-    } else if (campo === 'precio_unitario_con_iva') {
+    } else if (campo === 'precio_unitario_sin_iva') {
       v = sanitizarDecimalPositivo(String(valor));
     }
     if (campo === 'descuento_pct') {
@@ -296,11 +298,11 @@ export function ComprasPage() {
         );
         if (prod && prod.costo != null && Number(prod.costo) > 0) {
           const vacío =
-            !next[index].precio_unitario_con_iva ||
-            String(next[index].precio_unitario_con_iva).trim() === '';
+            !next[index].precio_unitario_sin_iva ||
+            String(next[index].precio_unitario_sin_iva).trim() === '';
           if (vacío) {
-            next[index].precio_unitario_con_iva = String(
-              Math.round(Number(prod.costo) * 100) / 100
+            next[index].precio_unitario_sin_iva = String(
+              precioSinIvaDesdeConIva(prod.costo)
             );
           }
         }
@@ -314,14 +316,14 @@ export function ComprasPage() {
     setLineas((prev) => {
       const next = [...prev];
       const prevCant = prev[index]?.cantidad ?? 1;
-      const prevPu = prev[index]?.precio_unitario_con_iva ?? '';
+      const prevPu = prev[index]?.precio_unitario_sin_iva ?? '';
       const prevDesc = prev[index]?.descuento_pct ?? '';
       if (modo === 'nuevo') {
         next[index] = {
           ...lineaVacia(),
           modo: 'nuevo',
           cantidad: prevCant,
-          precio_unitario_con_iva: prevPu,
+          precio_unitario_sin_iva: prevPu,
           descuento_pct: prevDesc
         };
       } else {
@@ -329,7 +331,7 @@ export function ComprasPage() {
           ...lineaVacia(),
           modo: 'catalogo',
           cantidad: prevCant,
-          precio_unitario_con_iva: prevPu,
+          precio_unitario_sin_iva: prevPu,
           descuento_pct: prevDesc
         };
       }
@@ -343,7 +345,7 @@ export function ComprasPage() {
     for (const l of lineas) {
       const cant = Number(l.cantidad);
       const dLinea = calcularDesgloseLineaCompra({
-        precioUnitConIva: l.precio_unitario_con_iva,
+        precioUnitSinIva: l.precio_unitario_sin_iva,
         cantidad: l.cantidad,
         descuentoPct: l.descuento_pct
       });
@@ -955,7 +957,8 @@ export function ComprasPage() {
 
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium text-slate-800">
-                  Líneas de compra (precio unitario con IVA incl.; IVA 19 %)
+                  Líneas de compra (precio del producto sin IVA; descuento solo
+                  sobre producto; IVA 19 %)
                 </span>
                 <button
                   type="button"
@@ -974,7 +977,10 @@ export function ComprasPage() {
                         Producto (inventario o nuevo)
                       </th>
                       <th className="px-2 py-2 text-right w-20">Cant.</th>
-                      <th className="px-2 py-2 text-right min-w-[7rem]">
+                      <th className="px-2 py-2 text-right min-w-[6.5rem]">
+                        P. unit. producto
+                      </th>
+                      <th className="px-2 py-2 text-right min-w-[6.5rem]">
                         P. unit. (IVA inc.)
                       </th>
                       <th className="px-2 py-2 text-right w-20">Desc. %</th>
@@ -1158,17 +1164,38 @@ export function ComprasPage() {
                           <input
                             type="text"
                             inputMode="decimal"
-                            value={linea.precio_unitario_con_iva}
+                            value={linea.precio_unitario_sin_iva}
                             onChange={(e) =>
                               actualizarLinea(
                                 index,
-                                'precio_unitario_con_iva',
+                                'precio_unitario_sin_iva',
                                 e.target.value
                               )
                             }
                             className="w-full rounded border border-slate-200 px-2 py-1.5 text-sm text-right"
-                            placeholder="Con IVA"
+                            placeholder="Sin IVA"
                             required
+                          />
+                        </td>
+                        <td className="px-2 py-2">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            readOnly
+                            tabIndex={-1}
+                            value={
+                              linea.precio_unitario_sin_iva === '' ||
+                              linea.precio_unitario_sin_iva == null
+                                ? ''
+                                : String(
+                                    precioConIvaDesdeSinIva(
+                                      linea.precio_unitario_sin_iva
+                                    )
+                                  )
+                            }
+                            className="w-full rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm text-right text-slate-700"
+                            placeholder="Con IVA"
+                            aria-label="Precio unitario con IVA (calculado)"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -1205,7 +1232,7 @@ export function ComprasPage() {
                       </tr>
                       <tr className="bg-slate-50/80">
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           className="px-2 py-1.5 text-[11px] leading-snug text-slate-600 border-b border-slate-100"
                         >
                           {(() => {

@@ -16,6 +16,19 @@ export function factorDescuentoLinea(pct) {
   return 1 - p / 100;
 }
 
+/** Precio unitario con IVA a partir del valor del producto (sin IVA). */
+export function precioConIvaDesdeSinIva(precioSinIva) {
+  const base = Math.max(0, Number(precioSinIva) || 0);
+  return round2(base * (1 + IVA_COMPRA_FRACCION));
+}
+
+/** Valor del producto sin IVA a partir del precio con IVA incluido. */
+export function precioSinIvaDesdeConIva(precioConIva) {
+  const total = Math.max(0, Number(precioConIva) || 0);
+  if (total <= 0) return 0;
+  return round2(total / (1 + IVA_COMPRA_FRACCION));
+}
+
 /**
  * Desglose tipo DIAN sobre un monto ya pagado (total línea o total documento).
  * base + iva = total (redondeo coherente).
@@ -31,27 +44,29 @@ export function desgloseIvaDianDesdeTotalPagado(totalPagado) {
 }
 
 /**
- * precioUnitConIva = precio de lista por unidad con IVA (lo que indica la factura).
- * Descuento % sobre ese valor.
- * Se registra precio_unitario = **valor pagado por unidad** (igual que en factura, tras descuento).
- * El desglose base/IVA es solo informativo para control del IVA.
+ * precioUnitSinIva = valor del producto por unidad (sin IVA).
+ * Descuento % solo sobre ese valor; luego se suma IVA 19 % al valor ya descontado.
+ * precio_unitario registrado = **valor pagado por unidad** (producto descontado + IVA).
  */
 export function calcularDesgloseLineaCompra({
-  precioUnitConIva,
+  precioUnitSinIva,
   cantidad,
   descuentoPct
 }) {
   const cant = Math.max(0, Number(cantidad) || 0);
-  const pLista = Math.max(0, Number(precioUnitConIva) || 0);
+  const pBaseLista = Math.max(0, Number(precioUnitSinIva) || 0);
   const desc = Math.min(100, Math.max(0, Number(descuentoPct) || 0));
   const factor = factorDescuentoLinea(desc);
 
-  const precioUnitarioPago = round2(pLista * factor);
+  const precioBasePago = round2(pBaseLista * factor);
+  const precioUnitarioPago = precioConIvaDesdeSinIva(precioBasePago);
+  const precioListaConIva = precioConIvaDesdeSinIva(pBaseLista);
   const totalPagadoLinea = round2(cant * precioUnitarioPago);
 
   if (cant <= 0 || totalPagadoLinea <= 0) {
     return {
-      precioListaConIva: round2(pLista),
+      precioListaSinIva: round2(pBaseLista),
+      precioListaConIva,
       descuentoPct: desc,
       totalPagadoLinea: 0,
       precioUnitarioPago: 0,
@@ -66,7 +81,8 @@ export function calcularDesgloseLineaCompra({
   const unitario = desgloseIvaDianDesdeTotalPagado(precioUnitarioPago);
 
   return {
-    precioListaConIva: round2(pLista),
+    precioListaSinIva: round2(pBaseLista),
+    precioListaConIva,
     descuentoPct: desc,
     totalPagadoLinea,
     precioUnitarioPago,
