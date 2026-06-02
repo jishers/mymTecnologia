@@ -1,5 +1,4 @@
-import dotenv from 'dotenv';
-dotenv.config();
+import '../config/env.js';
 
 import sequelize from '../config/sequelize.js';
 import Rol from '../models/roles.model.js';

@@ -2,7 +2,6 @@
 import './models/index.js';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import pool from './config/database.js';
@@ -21,8 +20,6 @@ import permisosRoutes from './routes/permisos.routes.js';
 import marcasRoutes from './routes/marcas.routes.js';
 import reportesRoutes from './routes/reportes.routes.js';
 import garantiasRoutes from './routes/garantias.routes.js';
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;

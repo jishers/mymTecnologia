@@ -525,7 +525,6 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'id_venta e id_producto deben coincidir con detalle_venta_producto';
   END IF;
 END`);
-      console.log('[BD] Triggers garantias_casos coherencia detalle aplicados.');
     } finally {
       conn.release();
     }
@@ -822,7 +821,6 @@ BEGIN
 END`);
     }
 
-    console.log('[BD] Triggers recálculo totales venta/compra/facturas Emitida aplicados.');
   } catch (e) {
     console.warn('[BD] ensureTriggersTotalesDesdeDetalle:', e.message);
   } finally {
